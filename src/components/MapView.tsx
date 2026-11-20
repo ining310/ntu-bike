@@ -1,0 +1,107 @@
+import { useEffect, useRef } from 'react'
+import L from 'leaflet'
+import { CAMPUS_BOUNDS, CAMPUS_CENTER } from '../lib/config'
+
+export interface MapMarker {
+  id: string
+  lat: number
+  lng: number
+  label: string
+  tone?: 'default' | 'muted' | 'station' | 'landmark'
+}
+
+interface Props {
+  markers?: MapMarker[]
+  selectedId?: string | null
+  onSelect?: (id: string) => void
+  me?: { lat: number; lng: number } | null
+  circle?: { lat: number; lng: number; radius: number } | null
+  center?: { lat: number; lng: number }
+  zoom?: number
+  onMapClick?: (lat: number, lng: number) => void
+  fitIds?: string[] // 變更時重新對焦
+  className?: string
+  interactive?: boolean
+}
+
+// 圖資選型待與同學討論；目前使用 OpenStreetMap 標準圖磚（低流量展示用途），並以 CSS 降低飽和度
+const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+
+export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true }: Props) {
+  const el = useRef<HTMLDivElement>(null)
+  const map = useRef<L.Map | null>(null)
+  const markerLayer = useRef<L.LayerGroup | null>(null)
+  const extra = useRef<L.LayerGroup | null>(null)
+  const clickRef = useRef(onMapClick)
+  const selectRef = useRef(onSelect)
+  clickRef.current = onMapClick
+  selectRef.current = onSelect
+
+  useEffect(() => {
+    if (!el.current) return
+    const b = CAMPUS_BOUNDS
+    const m = L.map(el.current, {
+      center: center ?? CAMPUS_CENTER,
+      zoom,
+      minZoom: 15,
+      maxZoom: 19,
+      zoomControl: false,
+      attributionControl: true,
+      maxBounds: L.latLngBounds([b.south - 0.01, b.west - 0.01], [b.north + 0.01, b.east + 0.01]),
+      dragging: interactive,
+      scrollWheelZoom: interactive,
+      touchZoom: interactive,
+      doubleClickZoom: interactive,
+      boxZoom: interactive,
+      keyboard: interactive,
+    })
+    L.tileLayer(TILE, { attribution: '© OpenStreetMap', maxZoom: 19, className: 'tiles-muted' }).addTo(m)
+    markerLayer.current = L.layerGroup().addTo(m)
+    extra.current = L.layerGroup().addTo(m)
+    m.on('click', (e: L.LeafletMouseEvent) => clickRef.current?.(e.latlng.lat, e.latlng.lng))
+    map.current = m
+    const ro = new ResizeObserver(() => m.invalidateSize())
+    ro.observe(el.current)
+    return () => {
+      ro.disconnect()
+      m.remove()
+      map.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 標記
+  useEffect(() => {
+    const layer = markerLayer.current
+    if (!layer) return
+    layer.clearLayers()
+    markers.forEach((mk) => {
+      const cls = ['pin', mk.tone && mk.tone !== 'default' ? mk.tone : '', mk.id === selectedId ? 'selected' : ''].join(' ').trim()
+      const icon = L.divIcon({ className: 'pin-wrap', html: `<div class="${cls}">${mk.label}</div>`, iconSize: [0, 0] })
+      const marker = L.marker([mk.lat, mk.lng], { icon, zIndexOffset: mk.id === selectedId ? 1000 : 0, keyboard: false })
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e)
+        selectRef.current?.(mk.id)
+      })
+      marker.addTo(layer)
+    })
+  }, [markers, selectedId])
+
+  // 我的位置與還車範圍
+  useEffect(() => {
+    const layer = extra.current
+    if (!layer) return
+    layer.clearLayers()
+    if (circle) {
+      L.circle([circle.lat, circle.lng], { radius: circle.radius, color: '#2b2b2e', weight: 1.5, fillColor: '#2b2b2e', fillOpacity: 0.08, interactive: false }).addTo(layer)
+    }
+    if (me) L.marker([me.lat, me.lng], { icon: L.divIcon({ className: 'me-dot', html: '<i></i>', iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(layer)
+  }, [me, circle])
+
+  // 對焦到指定中心
+  useEffect(() => {
+    if (center && map.current) map.current.setView([center.lat, center.lng], map.current.getZoom(), { animate: true })
+  }, [center?.lat, center?.lng])
+
+  return <div ref={el} className={`bg-[#eef0ee] ${className}`} role="application" aria-label="地圖" />
+}
