@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Flag, LogOut, MessageSquare, RotateCcw, Trophy, Wrench, Zap } from 'lucide-react'
+import { ChevronRight, Flag, Star, LogOut, MessageSquare, RotateCcw, Trophy, Wrench, Zap } from 'lucide-react'
 import * as api from '../api'
 import { useApp } from '../context/App'
 import { creditLabel } from '../lib/credit'
@@ -33,6 +33,7 @@ export default function AccountPage() {
   if (!user) return null
   const s = user.stats
   const bc = creditLabel(s.avgBorrowerScore)
+  const blocked = s.avgBorrowerScore != null && s.avgBorrowerScore < CREDIT_THRESHOLD
 
   return (
     <div>
@@ -42,42 +43,51 @@ export default function AccountPage() {
       <div className="space-y-5 px-4 pb-4">
         <div className="flex items-center gap-4 rounded-card border border-line p-4">
           <Avatar name={user.userName} size={56} dark />
-          <div className="min-w-0">
-            <b className="block truncate text-lg leading-tight">{user.userName}</b>
-            <span className="text-[13px] text-muted">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <b className="truncate text-lg leading-tight">{user.userName}</b>
+              <Pill tone={blocked ? 'bad' : 'good'}>{blocked ? '暫停借用' : bc.text === '新使用者' ? '可借用' : `可借用 · ${bc.text}`}</Pill>
+            </div>
+            <span className="block truncate text-[13px] text-muted">
               {user.deptName} · {user.userId}
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => nav(`/users/${user.userId}/reviews`)} className="rounded-card border border-line p-4 text-left hover:bg-soft/60">
-            <span className="text-xs text-muted">車主評價</span>
-            <b className="block text-2xl leading-tight">{scoreText(s.avgOwnerScore)}</b>
-            <span className="text-xs text-muted">{s.ownerRatingCount} 則</span>
-          </button>
-          <button onClick={() => nav(`/users/${user.userId}/reviews`)} className="rounded-card border border-line p-4 text-left hover:bg-soft/60">
-            <span className="text-xs text-muted">借車者評價</span>
-            <b className="block text-2xl leading-tight">{scoreText(s.avgBorrowerScore)}</b>
-            <span className="text-xs text-muted">{s.borrowerRatingCount} 則</span>
-          </button>
-          <div className="rounded-card border border-line p-4">
-            <span className="text-xs text-muted">貢獻次數</span>
-            <b className="block text-2xl leading-tight">{s.contributionTimes}</b>
-            <span className="text-xs text-muted">單車被接力借用</span>
+        <button onClick={() => nav(`/users/${user.userId}/reviews`)} className="grid w-full grid-cols-2 divide-x divide-line rounded-card border border-line py-4 text-left hover:bg-soft/60">
+          <div className="px-4">
+            <span className="text-[13px] text-muted">車主評價</span>
+            <span className="mt-1 flex items-baseline gap-1">
+              <b className="text-[32px] font-bold leading-none">{scoreText(s.avgOwnerScore)}</b>
+              <Star size={18} className="-translate-y-0.5 fill-ink text-ink" />
+              <span className="ml-1 text-xs text-muted">{s.ownerRatingCount} 則</span>
+            </span>
           </div>
-          <div className="rounded-card border border-line p-4">
-            <span className="text-xs text-muted">貢獻時數</span>
-            <b className="block text-2xl leading-tight">{s.contributionHours}</b>
-            <span className="text-xs text-muted">小時</span>
+          <div className="px-4">
+            <span className="text-[13px] text-muted">借車者評價 · 門檻 {CREDIT_THRESHOLD.toFixed(1)}</span>
+            <span className="mt-1 flex items-baseline gap-1">
+              <b className="text-[32px] font-bold leading-none">{scoreText(s.avgBorrowerScore)}</b>
+              <Star size={18} className="-translate-y-0.5 fill-ink text-ink" />
+              <span className="ml-1 text-xs text-muted">{s.borrowerRatingCount} 則</span>
+            </span>
           </div>
-        </div>
+        </button>
 
-        <div className="flex min-h-[52px] items-center justify-between rounded-card bg-soft px-4 py-3 text-sm">
-          <span>借車資格（門檻 {CREDIT_THRESHOLD.toFixed(1)}）</span>
-          <Pill tone={s.avgBorrowerScore != null && s.avgBorrowerScore < CREDIT_THRESHOLD ? 'bad' : 'good'}>
-            {s.avgBorrowerScore != null && s.avgBorrowerScore < CREDIT_THRESHOLD ? '暫停' : bc.text === '新使用者' ? '可借用' : `可借用 · ${bc.text}`}
-          </Pill>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-card border border-line p-4">
+            <span className="text-[13px] text-muted">貢獻次數</span>
+            <span className="mt-1 flex items-baseline gap-1.5">
+              <b className="text-[28px] font-bold leading-none">{s.contributionTimes}</b>
+              <span className="text-xs text-muted">次接力借用</span>
+            </span>
+          </div>
+          <div className="rounded-card border border-line p-4">
+            <span className="text-[13px] text-muted">貢獻時數</span>
+            <span className="mt-1 flex items-baseline gap-1.5">
+              <b className="text-[28px] font-bold leading-none">{s.contributionHours}</b>
+              <span className="text-xs text-muted">小時</span>
+            </span>
+          </div>
         </div>
 
         <div>

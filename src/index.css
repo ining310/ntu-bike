@@ -140,11 +140,45 @@ input[type='range'] {
   font-weight: 500;
   font-size: 12px;
 }
+.pin.station.selected {
+  background: var(--color-accent);
+  color: #fff;
+  border-color: var(--color-accent);
+}
 .pin.landmark {
   background: var(--color-accent);
   color: #fff;
   border-color: #fff;
   padding: 3px 9px;
+}
+.cluster-wrap {
+  background: none !important;
+  border: 0 !important;
+}
+.cluster {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  border: 3px solid #fff;
+  box-shadow: var(--shadow-float);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+  transition: transform 0.25s ease-out, opacity 0.25s ease-out;
+}
+.leaflet-cluster-anim .leaflet-marker-icon,
+.leaflet-cluster-anim .leaflet-marker-shadow {
+  transition: transform 0.25s ease-out, opacity 0.25s ease-in;
+}
+.leaflet-dragging .leaflet-marker-icon,
+.leaflet-zoom-anim .leaflet-zoom-animated {
+  transition: none;
 }
 .me-dot {
   background: none !important;

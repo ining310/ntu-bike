@@ -25,3 +25,14 @@ export function inCampus(lat: number, lng: number): boolean {
   const b = CAMPUS_BOUNDS
   return lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east
 }
+
+/** 步行時間（約 80 公尺／分鐘），至少 1 分鐘 */
+export function walkMinutes(m: number | null | undefined): number | null {
+  if (m == null) return null
+  return Math.max(1, Math.round(m / 80))
+}
+
+/** 地圖標記用的站名縮寫：去掉「臺大」，最多 4 字 */
+export function shortStationName(name: string): string {
+  return name.replace(/^臺大/, '').slice(0, 4)
+}

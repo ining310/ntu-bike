@@ -9,9 +9,9 @@ export function SlotCard({ v, onClick, compact = false }: { v: SlotView; onClick
   return (
     <button
       onClick={onClick}
-      className={`flex w-full overflow-hidden rounded-card bg-white text-left ${compact ? 'h-[104px] shadow-sheet' : 'border border-line hover:bg-soft/60'}`}
+      className={`flex w-full overflow-hidden rounded-card bg-white text-left ${compact ? 'h-full shadow-sheet' : 'border border-line hover:bg-soft/60'}`}
     >
-      <Photo src={v.slot.initPhoto} alt={`${bikeTitle(v.bike)}停放照片`} className={compact ? 'w-[104px] shrink-0' : 'h-[104px] w-[104px] shrink-0'} />
+      <Photo src={v.slot.initPhoto} alt={`${bikeTitle(v.bike)}停放照片`} className={compact ? 'w-[112px] shrink-0' : 'h-[104px] w-[104px] shrink-0'} />
       <div className="flex min-w-0 flex-1 flex-col justify-between px-3 py-2.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">

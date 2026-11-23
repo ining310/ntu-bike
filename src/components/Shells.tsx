@@ -14,12 +14,11 @@ function BottomNav() {
   return (
     <nav aria-label="主選單" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-16 max-w-[480px] border-t border-line bg-white pb-[env(safe-area-inset-bottom)] box-content">
       {ITEMS.map(({ to, label, icon: Icon, end }) => (
-        <NavLink key={to} to={to} end={end} className={({ isActive }) => `relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${isActive ? 'font-bold text-ink' : 'text-muted'}`}>
+        <NavLink key={to} to={to} end={end} aria-label={label} className={({ isActive }) => `relative flex flex-1 items-center justify-center ${isActive ? 'text-ink' : 'text-muted'}`}>
           {({ isActive }) => (
             <>
               <span className={`absolute top-0 h-0.5 w-8 rounded-full ${isActive ? 'bg-accent' : 'bg-transparent'}`} />
-              <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} />
-              {label}
+              <Icon size={26} strokeWidth={isActive ? 2.3 : 1.7} />
             </>
           )}
         </NavLink>

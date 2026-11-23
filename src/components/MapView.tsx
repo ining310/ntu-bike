@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
+import 'leaflet.markercluster'
 import { CAMPUS_BOUNDS, CAMPUS_CENTER } from '../lib/config'
 
 export interface MapMarker {
@@ -22,12 +23,13 @@ interface Props {
   fitIds?: string[] // 變更時重新對焦
   className?: string
   interactive?: boolean
+  cluster?: boolean // 鄰近標記合併為圓圈，放大後分散
 }
 
 // 圖資選型待與同學討論；目前使用 OpenStreetMap 標準圖磚（低流量展示用途），並以 CSS 降低飽和度
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
-export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true }: Props) {
+export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true, cluster = false }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const markerLayer = useRef<L.LayerGroup | null>(null)
@@ -56,7 +58,21 @@ export function MapView({ markers = [], selectedId, onSelect, me, circle, center
       keyboard: interactive,
     })
     L.tileLayer(TILE, { attribution: '© OpenStreetMap', maxZoom: 19, className: 'tiles-muted' }).addTo(m)
-    markerLayer.current = L.layerGroup().addTo(m)
+    markerLayer.current = (cluster
+      ? L.markerClusterGroup({
+          maxClusterRadius: 56,
+          showCoverageOnHover: false,
+          spiderfyOnMaxZoom: true,
+          zoomToBoundsOnClick: true,
+          animate: true,
+          iconCreateFunction: (c) => {
+            const n = c.getChildCount()
+            const size = n < 10 ? 40 : n < 30 ? 46 : 52
+            return L.divIcon({ className: 'cluster-wrap', html: `<div class="cluster" style="width:${size}px;height:${size}px">${n}</div>`, iconSize: [size, size] })
+          },
+        })
+      : L.layerGroup()
+    ).addTo(m)
     extra.current = L.layerGroup().addTo(m)
     m.on('click', (e: L.LeafletMouseEvent) => clickRef.current?.(e.latlng.lat, e.latlng.lng))
     map.current = m
