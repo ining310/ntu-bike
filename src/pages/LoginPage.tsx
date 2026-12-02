@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Bike } from 'lucide-react'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
@@ -8,12 +8,13 @@ import { Button, Field, Input } from '../components/ui'
 export default function LoginPage() {
   const { user, signIn } = useApp()
   const nav = useNavigate()
+  const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
   const [id, setId] = useState('')
   const [pw, setPw] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (user) return <Navigate to={user.role === 'Admin' ? '/admin' : '/'} replace />
+  if (user) return <Navigate to={user.role === 'Admin' ? '/admin' : from} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -22,7 +23,7 @@ export default function LoginPage() {
     try {
       const u = await api.login(id, pw)
       signIn(u)
-      nav(u.role === 'Admin' ? '/admin' : '/', { replace: true })
+      nav(u.role === 'Admin' ? '/admin' : from, { replace: true })
     } catch (e) {
       setErr(errMsg(e))
     } finally {
@@ -57,8 +58,8 @@ export default function LoginPage() {
             註冊
           </Link>
         </p>
-        <Link to="/youbike" className="mt-1 inline-block min-h-11 py-2.5 font-semibold text-ink underline underline-offset-4">
-          不登入，查詢 YouBike 站點
+        <Link to="/" className="mt-1 inline-block min-h-11 py-2.5 font-semibold text-ink underline underline-offset-4">
+          不登入，先逛逛地圖
         </Link>
       </div>
 

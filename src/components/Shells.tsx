@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { Bike, Clock, LogOut, MapPin, User } from 'lucide-react'
+import { Bike, Clock, LogIn, LogOut, MapPin, User } from 'lucide-react'
 import { useApp } from '../context/App'
 import { PageSkeleton } from './ui'
 
@@ -11,9 +11,11 @@ const ITEMS = [
 ]
 
 function BottomNav() {
+  const { user } = useApp()
+  const items = user ? ITEMS : [ITEMS[0], { to: '/login', label: '登入', icon: LogIn, end: false }]
   return (
     <nav aria-label="主選單" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-16 max-w-[480px] border-t border-line bg-white pb-[env(safe-area-inset-bottom)] box-content">
-      {ITEMS.map(({ to, label, icon: Icon, end }) => (
+      {items.map(({ to, label, icon: Icon, end }) => (
         <NavLink key={to} to={to} end={end} aria-label={label} className={({ isActive }) => `relative flex flex-1 items-center justify-center ${isActive ? 'text-ink' : 'text-muted'}`}>
           {({ isActive }) => (
             <>
@@ -51,8 +53,9 @@ export function StackShell() {
 /** 守門：需登入；Admin 與 User 各自導向 */
 export function RequireUser() {
   const { user, ready } = useApp()
+  const loc = useLocation()
   if (!ready) return <PageSkeleton />
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />
   if (user.role === 'Admin') return <Navigate to="/admin" replace />
   return <Outlet />
 }

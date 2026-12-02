@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Camera, ChevronLeft, ChevronRight, Clock, MapPin, ShieldCheck, Star } from 'lucide-react'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
@@ -14,6 +14,7 @@ import { Avatar, Button, ErrorState, InfoRow, Photo, Pill, Sheet, Skeleton, Star
 export default function SlotDetailPage() {
   const { slotId } = useParams()
   const nav = useNavigate()
+  const loc = useLocation()
   const { user, toast } = useApp()
   const { pos } = usePosition()
   const { data, error, reload } = useAsync(() => api.getSlotView(Number(slotId), pos), [slotId])
@@ -25,7 +26,7 @@ export default function SlotDetailPage() {
 
   const myScore = user?.stats.avgBorrowerScore ?? null
   const blocked = data
-    ? data.bike.ownerId === user?.userId
+    ? user && data.bike.ownerId === user.userId
       ? '這是你的單車'
       : myScore != null && myScore < CREDIT_THRESHOLD
         ? '信用評分未達借車門檻'
@@ -139,8 +140,8 @@ export default function SlotDetailPage() {
             <b className="block text-base leading-tight">{data ? `${formatTime(data.slot.returnDeadline)} 前` : '—'}</b>
             <span className={`block truncate text-[13px] ${blocked ? 'font-medium text-bad' : 'text-muted'}`}>{blocked ?? '歸還期限'}</span>
           </div>
-          <Button disabled={!data || !!blocked} onClick={() => setConfirm(true)} className="shrink-0">
-            立即借用
+          <Button disabled={!data || !!blocked} onClick={() => (user ? setConfirm(true) : nav('/login', { state: { from: loc.pathname } }))} className="shrink-0">
+            {user ? '立即借用' : '登入以借用'}
           </Button>
         </div>
       </div>

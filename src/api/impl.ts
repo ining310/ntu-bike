@@ -236,20 +236,19 @@ export async function listLandmarks(includeDeleted = false): Promise<Landmark[]>
 export async function listOpenSlots(pos?: LatLng): Promise<SlotView[]> {
   await wait()
   sweep()
-  const me = requireMe()
+  const meId = sessionUserId() // 訪客可讀取
   const db = getDb()
   const now = Date.now()
   return db.slots
     .filter((s) => s.status === 'Open' && new Date(s.returnDeadline).getTime() > now)
     .map((s) => slotViewOf(s, pos))
-    .filter((v) => v.bike.status === 'Available' && v.owner.status === 'Active' && v.bike.ownerId !== me.userId)
+    .filter((v) => v.bike.status === 'Available' && v.owner.status === 'Active' && v.bike.ownerId !== meId)
     .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0))
 }
 
 export async function getSlotView(slotId: number, pos?: LatLng): Promise<SlotView> {
   await wait()
   sweep()
-  requireMe()
   const slot = getDb().slots.find((s) => s.slotId === slotId)
   if (!slot) throw new ApiError('NOT_FOUND', '找不到此開放時段')
   return slotViewOf(slot, pos)
@@ -288,8 +287,9 @@ export async function borrowSlot(slotId: number): Promise<Rental> {
 export async function getActiveRental(): Promise<RentalView | null> {
   await wait(100)
   sweep()
-  const me = requireMe()
-  const r = getDb().rentals.find((x) => x.borrowerId === me.userId && (x.status === 'Ongoing' || x.status === 'Overdue'))
+  const meId = sessionUserId()
+  if (!meId) return null
+  const r = getDb().rentals.find((x) => x.borrowerId === meId && (x.status === 'Ongoing' || x.status === 'Overdue'))
   return r ? rentalViewOf(r) : null
 }
 
@@ -374,7 +374,6 @@ export async function rateRental(rentalId: number, score: number, comment: strin
 
 export async function listReviews(userId: string, as: 'Owner' | 'Borrower'): Promise<ReviewItem[]> {
   await wait()
-  requireMe()
   const db = getDb()
   const out: ReviewItem[] = []
   for (const g of db.ratings) {
@@ -623,7 +622,6 @@ export async function listMyReports(): Promise<ReportView[]> {
 
 export async function getLeaderboard(kind: 'dept' | 'user'): Promise<LeaderRow[]> {
   await wait()
-  requireMe()
   const db = getDb()
   const rows: LeaderRow[] = []
   if (kind === 'user') {

@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminShell, RequireAdmin, RequireUser, StackShell, TabShell } from './components/Shells'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
-import YouBikePage from './pages/YouBikePage'
 import MapPage from './pages/MapPage'
 import SlotDetailPage from './pages/SlotDetailPage'
 import RentalPage from './pages/RentalPage'
@@ -27,25 +26,28 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/youbike" element={<YouBikePage />} />
 
-      <Route element={<RequireUser />}>
-        <Route element={<TabShell />}>
-          <Route index element={<MapPage />} />
+      {/* 公開（唯讀）：訪客可瀏覽地圖、車輛詳情、評價、榮譽榜 */}
+      <Route element={<TabShell />}>
+        <Route index element={<MapPage />} />
+        <Route element={<RequireUser />}>
           <Route path="bikes" element={<MyBikesPage />} />
           <Route path="records" element={<RecordsPage />} />
           <Route path="account" element={<AccountPage />} />
         </Route>
-        <Route element={<StackShell />}>
-          <Route path="slot/:slotId" element={<SlotDetailPage />} />
+      </Route>
+      <Route element={<StackShell />}>
+        <Route path="slot/:slotId" element={<SlotDetailPage />} />
+        <Route path="users/:userId/reviews" element={<ReviewsPage />} />
+        <Route path="leaderboard" element={<LeaderboardPage />} />
+        {/* 需登入（寫入／個人資料） */}
+        <Route element={<RequireUser />}>
           <Route path="rental/:rentalId" element={<RentalPage />} />
           <Route path="rental/:rentalId/return" element={<ReturnPage />} />
-          <Route path="users/:userId/reviews" element={<ReviewsPage />} />
           <Route path="bikes/new" element={<BikeFormPage />} />
           <Route path="bikes/:bikeId" element={<BikeManagePage />} />
           <Route path="bikes/:bikeId/open" element={<SlotFormPage />} />
           <Route path="slots/:slotId/edit" element={<SlotFormPage />} />
-          <Route path="leaderboard" element={<LeaderboardPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="reports/new" element={<ReportFormPage />} />
         </Route>
