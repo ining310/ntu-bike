@@ -1,6 +1,14 @@
+# 相依套件與建置產物
 node_modules
 dist
+
+# 環境變數
 .env.local
 *.local
-archive/
+
+# 作業系統
 .DS_Store
+
+# 個人草稿與大型資料
+archive/
+data
