@@ -11,4 +11,4 @@ dist
 
 # 個人草稿與大型資料（不進版控）
 archive/
-data/
+.DS_Store
