@@ -8,7 +8,8 @@ export interface MapMarker {
   lat: number
   lng: number
   label: string
-  tone?: 'default' | 'muted' | 'station' | 'landmark'
+  tone?: 'default' | 'muted' | 'station' | 'landmark' | 'dot'
+  level?: 'ok' | 'low' | 'empty' // 站點車況（tone=station）
 }
 
 interface Props {
@@ -32,7 +33,8 @@ const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true, cluster = false }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
-  const markerLayer = useRef<L.LayerGroup | null>(null)
+  const markerLayer = useRef<L.LayerGroup | null>(null) // 一般標記（不聚合）
+  const clusterLayer = useRef<L.LayerGroup | null>(null) // 站點標記（cluster 時聚合）
   const extra = useRef<L.LayerGroup | null>(null)
   const clickRef = useRef(onMapClick)
   const selectRef = useRef(onSelect)
@@ -58,7 +60,8 @@ export function MapView({ markers = [], selectedId, onSelect, me, circle, center
       keyboard: interactive,
     })
     L.tileLayer(TILE, { attribution: '© OpenStreetMap', maxZoom: 19, className: 'tiles-muted' }).addTo(m)
-    markerLayer.current = (cluster
+    markerLayer.current = L.layerGroup().addTo(m)
+    clusterLayer.current = (cluster
       ? L.markerClusterGroup({
           maxClusterRadius: 56,
           showCoverageOnHover: false,
@@ -88,12 +91,16 @@ export function MapView({ markers = [], selectedId, onSelect, me, circle, center
 
   // 標記
   useEffect(() => {
-    const layer = markerLayer.current
-    if (!layer) return
-    layer.clearLayers()
+    const plain = markerLayer.current
+    const clustered = clusterLayer.current
+    if (!plain || !clustered) return
+    plain.clearLayers()
+    clustered.clearLayers()
     markers.forEach((mk) => {
-      const cls = ['pin', mk.tone && mk.tone !== 'default' ? mk.tone : '', mk.id === selectedId ? 'selected' : ''].join(' ').trim()
-      const icon = L.divIcon({ className: 'pin-wrap', html: `<div class="${cls}">${mk.label}</div>`, iconSize: [0, 0] })
+      const layer = mk.tone === 'dot' ? plain : clustered
+      const cls = ['pin', mk.tone && mk.tone !== 'default' ? mk.tone : '', mk.tone === 'station' && mk.level ? mk.level : '', mk.id === selectedId ? 'selected' : ''].join(' ').trim()
+      const html = mk.tone === 'dot' ? `<div class="${cls}" aria-label="${mk.label}"></div>` : `<div class="${cls}">${mk.label}</div>`
+      const icon = L.divIcon({ className: 'pin-wrap', html, iconSize: [0, 0] })
       const marker = L.marker([mk.lat, mk.lng], { icon, zIndexOffset: mk.id === selectedId ? 1000 : 0, keyboard: false })
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e)

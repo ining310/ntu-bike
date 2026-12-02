@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Bike, ChevronRight, List, LocateFixed, Search, Star, Zap } from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { Bike, ChevronRight, List, LocateFixed, MapPin, Search, Star, Zap } from 'lucide-react'
 import * as api from '../api'
 import { useAsync } from '../lib/useAsync'
 import { usePosition } from '../lib/usePosition'
-import { distanceMeters, shortStationName } from '../lib/geo'
+import { distanceMeters } from '../lib/geo'
 import { formatRemaining, formatTime } from '../lib/format'
 import { MapView, type MapMarker } from '../components/MapView'
 import { SlotCard } from '../components/SlotCard'
 import { StationCard } from '../components/StationCard'
-import { EmptyState, IconButton, Sheet, Skeleton } from '../components/ui'
+import { Button, EmptyState, IconButton, Sheet, Skeleton } from '../components/ui'
+import { RangeSlider } from '../components/RangeSlider'
 import { CAMPUS_CENTER } from '../lib/config'
-
-type Mode = 'bike' | 'yb'
+import { useApp } from '../context/App'
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -28,15 +28,27 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 export default function MapPage() {
   const nav = useNavigate()
+  const { user } = useApp()
   const { pos, refresh } = usePosition()
-  const [mode, setMode] = useState<Mode>('bike')
+  // 圖層開關：共享車、YouBike 可單獨或同時顯示（至少保留一種）
+  const [showBike, setShowBike] = useState(true)
+  const [showYb, setShowYb] = useState(true)
+  const toggleLayer = (which: 'bike' | 'yb') => {
+    if (which === 'bike') { if (showBike && !showYb) return; setShowBike(!showBike) }
+    else { if (showYb && !showBike) return; setShowYb(!showYb) }
+  }
   const [q, setQ] = useState('')
   const [sel, setSel] = useState<string | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const [focus, setFocus] = useState<{ lat: number; lng: number } | undefined>(undefined)
   // 快捷篩選
   const [hiCredit, setHiCredit] = useState(false)
-  const [longTime, setLongTime] = useState(false)
+  // 歸還時間範圍（半小時為單位的步數，07:00–22:00）；預設全範圍＝不篩選
+  const T_MIN = 14, T_MAX = 44
+  const [range, setRange] = useState<[number, number]>([T_MIN, T_MAX])
+  const [timeOpen, setTimeOpen] = useState(false)
+  const timeActive = range[0] !== T_MIN || range[1] !== T_MAX
+  const fmtStep = (n: number) => `${String(Math.floor(n / 2)).padStart(2, '0')}:${n % 2 ? '30' : '00'}`
   const [hasBike, setHasBike] = useState(false)
   const [fast, setFast] = useState(false)
 
@@ -46,14 +58,18 @@ export default function MapPage() {
 
   const filtered = useMemo(() => {
     const k = q.trim()
-    const now = Date.now()
     return (slots.data ?? []).filter((v) => {
+      if (v.inUse) return false // 使用中不顯示
       if (k && ![v.landmark.landmarkName, v.owner.userName, ...v.bike.features].some((t) => t.includes(k))) return false
       if (hiCredit && (v.owner.stats.avgOwnerScore ?? 0) < 4.5) return false
-      if (longTime && new Date(v.slot.returnDeadline).getTime() - now < 3 * 3600_000) return false
+      if (timeActive) {
+        const d = new Date(v.slot.returnDeadline)
+        const t = d.getHours() * 2 + d.getMinutes() / 30
+        if (t < range[0] || t > range[1]) return false
+      }
       return true
     })
-  }, [slots.data, q, hiCredit, longTime])
+  }, [slots.data, q, hiCredit, range])
 
   const stationList = useMemo(
     () =>
@@ -65,29 +81,36 @@ export default function MapPage() {
     [stations.data, hasBike, fast, pos],
   )
 
-  // 統一成「項目」：標記、輪播卡片、對焦點共用同一份順序
+  // 統一成「項目」：標記、輪播卡片、對焦點共用同一份順序（共享車與站點依距離混排）
   const items = useMemo(() => {
-    if (mode === 'yb') {
-      return stationList.map((s) => ({
-        id: s.sno, lat: s.latitude, lng: s.longitude,
-        marker: { id: s.sno, lat: s.latitude, lng: s.longitude, label: `${shortStationName(s.sna)} · ${s.availableRentBikes}輛`, tone: 'station' as const } as MapMarker,
-        card: () => <StationCard compact s={s} distanceM={distanceMeters(pos.lat, pos.lng, s.latitude, s.longitude)} />,
-      }))
-    }
-    return filtered.map((v) => {
-      const id = String(v.slot.slotId)
-      return {
-        id, lat: v.slot.initLat, lng: v.slot.initLng,
-        marker: { id, lat: v.slot.initLat, lng: v.slot.initLng, label: `至 ${formatTime(v.slot.returnDeadline)}`, tone: v.inUse ? ('muted' as const) : ('default' as const) } as MapMarker,
-        card: () => <SlotCard v={v} compact onClick={() => nav(`/slot/${id}`)} />,
+    const out: { id: string; lat: number; lng: number; d: number; kind: 'bike' | 'yb'; marker: MapMarker; card: () => React.ReactNode }[] = []
+    if (showYb) {
+      for (const s of stationList) {
+        const d = distanceMeters(pos.lat, pos.lng, s.latitude, s.longitude)
+        out.push({
+          id: `yb-${s.sno}`, lat: s.latitude, lng: s.longitude, d, kind: 'yb',
+          marker: { id: `yb-${s.sno}`, lat: s.latitude, lng: s.longitude, label: String(s.availableRentBikes), tone: 'station' as const, level: s.availableRentBikes === 0 ? ('empty' as const) : s.availableRentBikes <= 3 ? ('low' as const) : ('ok' as const) },
+          card: () => <StationCard compact s={s} distanceM={d} />,
+        })
       }
-    })
-  }, [mode, filtered, stationList, pos, nav])
+    }
+    if (showBike) {
+      for (const v of filtered) {
+        const id = String(v.slot.slotId)
+        out.push({
+          id, lat: v.slot.initLat, lng: v.slot.initLng, d: v.distanceM ?? 0, kind: 'bike',
+          marker: { id, lat: v.slot.initLat, lng: v.slot.initLng, label: api.bikeTitle(v.bike), tone: 'dot' as const },
+          card: () => <SlotCard v={v} compact onClick={() => nav(`/slot/${id}`)} />,
+        })
+      }
+    }
+    return out.sort((a, b) => a.d - b.d)
+  }, [showBike, showYb, filtered, stationList, pos, nav])
 
   const markers = useMemo(() => items.map((i) => i.marker), [items])
   const activeId = items.find((i) => i.id === sel)?.id ?? items[0]?.id ?? null
-  const loading = mode === 'bike' ? !slots.data : !stations.data
-  const rental = active.data
+  const loading = (showBike && !slots.data) || (showYb && !stations.data)
+  const rental = user ? active.data : null
 
   // 輪播 ↔ 地圖同步
   const rail = useRef<HTMLDivElement>(null)
@@ -132,10 +155,12 @@ export default function MapPage() {
   useEffect(() => {
     setSel(null)
     rail.current?.scrollTo({ left: 0 })
-  }, [mode, q, hiCredit, longTime, hasBike, fast])
+  }, [showBike, showYb, q, hiCredit, range, hasBike, fast])
 
   // 向上滑動把手 → 完整列表
   const touchY = useRef<number | null>(null)
+
+  if (user?.role === 'Admin') return <Navigate to="/admin" replace />
 
   return (
     <div className="relative h-[calc(100dvh-64px-env(safe-area-inset-bottom,0px))] overflow-hidden">
@@ -157,15 +182,16 @@ export default function MapPage() {
           </button>
         </div>
         <div className="no-scrollbar pointer-events-auto -mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
-          <Chip active={mode === 'bike'} onClick={() => setMode('bike')}>附近單車</Chip>
-          <Chip active={mode === 'yb'} onClick={() => setMode('yb')}>YouBike 備援</Chip>
+          <Chip active={showBike} onClick={() => toggleLayer('bike')}><Bike size={14} />共享車</Chip>
+          <Chip active={showYb} onClick={() => toggleLayer('yb')}><MapPin size={14} />YouBike</Chip>
           <span className="my-2 w-px shrink-0 bg-line" aria-hidden="true" />
-          {mode === 'bike' ? (
+          {showBike && (
             <>
               <Chip active={hiCredit} onClick={() => setHiCredit(!hiCredit)}><Star size={13} className="fill-current" />4.5+ 高信用</Chip>
-              <Chip active={longTime} onClick={() => setLongTime(!longTime)}>可借 3 小時以上</Chip>
+              <Chip active={timeActive} onClick={() => setTimeOpen(true)}>{timeActive ? `歸還 ${fmtStep(range[0])}–${fmtStep(range[1])}` : '歸還時間'}</Chip>
             </>
-          ) : (
+          )}
+          {showYb && (
             <>
               <Chip active={hasBike} onClick={() => setHasBike(!hasBike)}>有車可借</Chip>
               <Chip active={fast} onClick={() => setFast(!fast)}><Zap size={13} className="fill-current" />換車快</Chip>
@@ -204,8 +230,8 @@ export default function MapPage() {
               <Skeleton className="h-full w-full shrink-0 rounded-card" />
             ) : items.length === 0 ? (
               <div className="fade-in flex h-full w-full shrink-0 flex-col items-center justify-center rounded-card bg-white shadow-sheet">
-                <b className="text-base">{mode === 'bike' ? '附近尚無可借單車' : '沒有符合條件的站點'}</b>
-                <span className="text-sm text-muted">{mode === 'bike' ? '請調整篩選條件，或改查 YouBike 站點' : '請調整篩選條件'}</span>
+                <b className="text-base">{showBike && !showYb ? '附近尚無可借單車' : '沒有符合條件的項目'}</b>
+                <span className="text-sm text-muted">{showBike && !showYb ? '請調整篩選條件，或開啟 YouBike 圖層' : '請調整篩選條件'}</span>
               </div>
             ) : (
               items.map((it) => (
@@ -218,19 +244,32 @@ export default function MapPage() {
         </div>
       </div>
 
-      <Sheet open={listOpen} onClose={() => setListOpen(false)} title={mode === 'bike' ? `附近單車（${filtered.length}）` : `YouBike 站點（${stationList.length}）`}>
+      <Sheet open={timeOpen} onClose={() => setTimeOpen(false)} title="歸還時間">
+        <div className="space-y-5 pb-2">
+          <p className="text-[15px]">
+            <b>{fmtStep(range[0])}</b> – <b>{fmtStep(range[1])}</b> <span className="text-muted">前後歸還</span>
+          </p>
+          <div className="px-1">
+            <RangeSlider label="歸還時間" min={T_MIN} max={T_MAX} value={range} onChange={setRange} />
+            <div className="mt-1 flex justify-between text-xs text-muted"><span>07:00</span><span>22:00</span></div>
+          </div>
+          <div className="flex gap-3">
+            <Button variant="secondary" block onClick={() => setRange([T_MIN, T_MAX])}>清除</Button>
+            <Button block onClick={() => setTimeOpen(false)}>顯示 {filtered.length} 台</Button>
+          </div>
+        </div>
+      </Sheet>
+
+      <Sheet open={listOpen} onClose={() => setListOpen(false)} title={`附近（${items.length}）`}>
         <div className="space-y-3 pb-2">
-          {mode === 'bike' ? (
-            filtered.length ? (
-              filtered.map((v) => <SlotCard key={v.slot.slotId} v={v} onClick={() => nav(`/slot/${v.slot.slotId}`)} />)
-            ) : (
-              <EmptyState icon={<Bike size={26} />} title="附近尚無可借單車" hint="請調整篩選條件，或改查 YouBike 站點。" />
-            )
+          {items.length === 0 ? (
+            <EmptyState icon={<Bike size={26} />} title="沒有符合條件的項目" hint="請調整篩選條件，或開啟其他圖層。" />
           ) : (
-            stationList
-              .slice()
-              .sort((a, b) => b.turnoverPerHour - a.turnoverPerHour)
-              .map((s) => <StationCard key={s.sno} s={s} distanceM={distanceMeters(pos.lat, pos.lng, s.latitude, s.longitude)} onClick={() => { setListOpen(false); pick(s.sno) }} />)
+            items.map((it) => (
+              <div key={it.id} className="h-[120px]" onClick={it.kind === 'yb' ? () => { setListOpen(false); pick(it.id) } : undefined}>
+                {it.card()}
+              </div>
+            ))
           )}
         </div>
       </Sheet>
