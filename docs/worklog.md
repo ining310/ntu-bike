@@ -17,3 +17,12 @@
 - 地圖標記：共享車改為小圓點（選中放大）、不聚合；YouBike 站點改為圓形數字（可借車數，少於等於 3 輛警示色、0 輛灰色），僅站點聚合。使用中的時段不再顯示於地圖與列表；原「可借 3 小時以上」改為可借 1／3／5 小時以上篩選。
 - 移除獨立的 YouBike 頁（`/youbike`），功能併入地圖圖層。
 - 歸還時間篩選改為雙把手範圍滑桿（07:00–22:00，半小時為單位），於膠囊開啟的底部面板操作。
+
+## 2026-12-03
+- 修改檔案：`data/data_generate.py`。
+  - 學號格式：修正 `USER.User_id` 為台大學士班標準 9 碼（`B` + 2 碼入學年 `11`–`15` + 對應 `ntu_departments_only_bachelor.json` 的 3 碼系所代碼 + 3 碼流水號，分組系所首碼對應組別碼），全數去重並保留既有 4 位組員 Admin 帳號。
+  - 約束與重現性：`REPORT.Report_Type` 由 `'Password Leak'` 修正為資料字典規定之 `'Password_Leak'`；加入 `random.seed(42)` 確保結果可重現。
+  - 地標與距離約束：`LANDMARK` 改由 `data/ntu_landmarks.json` 載入真實台大校本部地標；`AVAILABLE_SLOT.Allowed_Radius` 依計畫書調整為 `10–500` 公尺（每 10 公尺為單位）；`Init_Lat`／`Init_Lng` 改於對應地標周邊 50 公尺內均勻取點（不再與 `Allowed_Radius` 綁定）；`RENTAL` 已歸還紀錄之 `Return_Lat`／`Return_Lng` 改嚴格落在所屬時段 `Init_Lat`／`Init_Lng` 的 `Allowed_Radius` 公尺內，且所有座標均驗證位於台大校本部邊界（對齊 `src/lib/config.ts` `CAMPUS_BOUNDS`）。
+  - 待後續處理：時間區間重疊、跨表狀態衝突與資料真實度調整。
+- 新增檔案：`data/fetch_ntu_landmarks.py`、`data/ntu_landmarks.json`。
+  - 呼叫 OpenStreetMap Overpass API（`out center;`）抓取台大校本部範圍內具中文名稱之館舍與地標座標，篩選 30 個代表性地標寫入 `data/ntu_landmarks.json`（保留 `src/api/seed.ts` 既有 10 個地標，並涵蓋主要教學館舍、熱門地標與企劃書淨空排程提及之明達館、機械系館、植物標本館）。

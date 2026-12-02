@@ -1,4 +1,5 @@
 import random
+import math
 from datetime import datetime, timedelta
 import csv
 import os
@@ -8,6 +9,8 @@ import string
 import pandas as pd
 
 def generate_massive_data():
+    random.seed(42)
+
     print("讀取系所設定檔 (ntu_departments_only_bachelor.json)...")
     try:
         with open('ntu_departments_only_bachelor.json', 'r', encoding='utf-8') as f:
@@ -36,33 +39,71 @@ def generate_massive_data():
         print("錯誤: stations_ntu_2026-10-26.csv 中沒有有效的站點資料。")
         return
 
+    # 讀取校內地標資料
+    print("讀取校內地標設定檔 (ntu_landmarks.json)...")
+    try:
+        with open('ntu_landmarks.json', 'r', encoding='utf-8') as f:
+            landmark_data = json.load(f)
+    except FileNotFoundError:
+        print("錯誤: 找不到 ntu_landmarks.json 檔案。請確保它與此腳本在同一個目錄。")
+        return
+
+    if not landmark_data:
+        print("錯誤: ntu_landmarks.json 中沒有有效的地標資料。")
+        return
+
+    landmark_by_id = {lm["Landmark_id"]: lm for lm in landmark_data}
+    landmark_ids = list(landmark_by_id.keys())
+
     # 資料規模設定
     NUM_USERS = 1000
     NUM_BIKES = 500
-    NUM_LANDMARKS = 20
+    NUM_LANDMARKS = len(landmark_data)
     NUM_SLOTS = 5000
     NUM_RENTALS = 10000
     NUM_HISTORY = 2000
 
-    # 台大校本部大致經緯度範圍 (北至辛亥路，南/東至基隆路，西至新生/羅斯福)
-    LAT_MIN, LAT_MAX = 25.0130, 25.0220
-    LNG_MIN, LNG_MAX = 121.5320, 121.5450
+    # 台大校本部經緯度範圍（對齊前端 src/lib/config.ts CAMPUS_BOUNDS）
+    LAT_MIN, LAT_MAX = 25.0105, 25.0245
+    LNG_MIN, LNG_MAX = 121.5325, 121.5475
 
-    def get_ntu_coord():
-        return round(random.uniform(LAT_MIN, LAT_MAX), 5), round(random.uniform(LNG_MIN, LNG_MAX), 5)
+    def haversine_m(lat1, lng1, lat2, lng2):
+        r = 6371000.0
+        p1, p2 = math.radians(lat1), math.radians(lat2)
+        dp = math.radians(lat2 - lat1)
+        dl = math.radians(lng2 - lng1)
+        a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+        return 2 * r * math.asin(math.sqrt(a))
+
+    def get_coord_within_radius(center_lat, center_lng, max_radius_m):
+        # 在指定中心點 max_radius_m 公尺內均勻隨機取點，並確保落在台大校本部範圍內且不因四捨五入超出半徑
+        safe_radius = max(0.0, max_radius_m - 0.5)
+        for _ in range(50):
+            dist_m = math.sqrt(random.random()) * safe_radius
+            angle = random.uniform(0, 2 * math.pi)
+            dlat = (dist_m * math.cos(angle)) / 110770.0
+            dlng = (dist_m * math.sin(angle)) / (111320.0 * math.cos(math.radians(center_lat)))
+            lat = round(center_lat + dlat, 6)
+            lng = round(center_lng + dlng, 6)
+            if (
+                LAT_MIN <= lat <= LAT_MAX
+                and LNG_MIN <= lng <= LNG_MAX
+                and haversine_m(center_lat, center_lng, lat, lng) <= max_radius_m
+            ):
+                return lat, lng
+        return round(center_lat, 6), round(center_lng, 6)
 
     def generate_ntu_studentid(dept_id):
         prefix = 'B'
-        year = str(random.randint(109, 115))
+        year = str(random.randint(11, 15))
         dept_pre = dept_id[:3]
         dept_suf = dept_id[3] if len(dept_id) >= 4 else '0'
-        
+
         if dept_suf == '0':
-            seq = ''.join(random.choices(string.digits, k=2))
-            return prefix + year + dept_pre + seq
+            seq = f"{random.randint(1, 400):03d}"
         else:
-            seq = ''.join(random.choices(string.digits, k=1))
-            return prefix + year + dept_pre + dept_suf + seq
+            seq = f"{dept_suf}{random.randint(1, 99):02d}"
+        return prefix + year + dept_pre + seq
             
     def gen_hash():
         # 隨機產生 8 碼的字串作為密碼雜湊
@@ -124,20 +165,15 @@ def generate_massive_data():
         for feat in random.sample(['黑色', '有菜籃', '無變速', '紅色貼紙', '手機架', '坐墊破損'], random.randint(1, 3)):
             bike_feat_data.append({ "Bike_id": i, "Feature": feat })
 
-    # 4. LANDMARK
+    # 4. LANDMARK (由 ntu_landmarks.json 匯入真實台大校本部地標)
     landmark_cols = ["Landmark_id", "Landmark_Name", "Center_Lat", "Center_Lng", "Status"]
-    landmark_data = []
-    for i in range(1, NUM_LANDMARKS + 1):
-        lat, lng = get_ntu_coord()
-        lm_status = random.choices(['Active', 'Deleted'], weights=[90, 10])[0]
-        landmark_data.append({ "Landmark_id": i, "Landmark_Name": f"Landmark_{i}", "Center_Lat": lat, "Center_Lng": lng, "Status": lm_status })
 
     # 5. CLEARANCE_SCHEDULE
     clearance_cols = ["Schedule_id", "Landmark_id", "Scheduled_Date", "Start_Time", "End_Time", "Status"]
     clearance_data = []
     for i in range(1, 6):
         cs_status = random.choices(['Planned', 'Completed', 'Cancelled'], weights=[50, 40, 10])[0]
-        clearance_data.append({ "Schedule_id": i, "Landmark_id": random.randint(1, NUM_LANDMARKS), "Scheduled_Date": "2026-12-10", "Start_Time": "08:00:00", "End_Time": "12:00:00", "Status": cs_status })
+        clearance_data.append({ "Schedule_id": i, "Landmark_id": random.choice(landmark_ids), "Scheduled_Date": "2026-12-10", "Start_Time": "08:00:00", "End_Time": "12:00:00", "Status": cs_status })
 
     # 6. AVAILABLE_SLOT
     slot_cols = ["Slot_id", "Bike_id", "Landmark_id", "Open_At", "Return_Deadline", "Init_Lat", "Init_Lng", "Init_Photo", "Allowed_Radius", "Status"]
@@ -148,10 +184,12 @@ def generate_massive_data():
     
     for i in range(1, NUM_SLOTS + 1):
         bike = random.randint(1, NUM_BIKES)
-        lm = random.randint(1, NUM_LANDMARKS)
+        lm = random.choice(landmark_ids)
+        lm_info = landmark_by_id[lm]
         open_at = base_time + timedelta(days=random.randint(0, 30), hours=random.randint(7, 18))
         deadline = open_at + timedelta(hours=random.randint(2, 4))
-        lat, lng = get_ntu_coord()
+        allowed_radius = random.randrange(10, 501, 10)
+        lat, lng = get_coord_within_radius(lm_info["Center_Lat"], lm_info["Center_Lng"], max_radius_m=50)
         
         # 開放時段狀態隨機：20% Open, 60% Closed, 10% Cancelled, 10% Unreturned
         slot_status = random.choices(["Open", "Closed", "Cancelled", "Unreturned"], weights=[20, 60, 10, 10])[0]
@@ -164,19 +202,21 @@ def generate_massive_data():
             else:
                 active_bikes_for_slots.add(bike)
                 
-        slot_data.append({ "Slot_id": i, "Bike_id": bike, "Landmark_id": lm, "Open_At": open_at.strftime('%Y-%m-%d %H:%M:%S'), "Return_Deadline": deadline.strftime('%Y-%m-%d %H:%M:%S'), "Init_Lat": lat, "Init_Lng": lng, "Init_Photo": f"init_{i}.jpg", "Allowed_Radius": random.choice([30, 50, 100]), "Status": slot_status })
+        slot_data.append({ "Slot_id": i, "Bike_id": bike, "Landmark_id": lm, "Open_At": open_at.strftime('%Y-%m-%d %H:%M:%S'), "Return_Deadline": deadline.strftime('%Y-%m-%d %H:%M:%S'), "Init_Lat": lat, "Init_Lng": lng, "Init_Photo": f"init_{i}.jpg", "Allowed_Radius": allowed_radius, "Status": slot_status })
 
     # 7. RENTAL & RATING
     rental_cols = ["Rental_id", "Borrower_id", "Slot_id", "Start_At", "Actual_Return_At", "Return_Lat", "Return_Lng", "Return_Photo", "Status"]
     rating_cols = ["Rental_id", "Rater_Role", "Score", "Comment", "Rated_At"]
     rental_data = []
     rating_data = []
+    slot_by_id = {s["Slot_id"]: s for s in slot_data}
     
     # 追蹤每個開放時段的「進行中」租借 (Ongoing, Overdue)，避免違反 UNIQUE(Slot_id) 約束
     active_slots_for_rentals = set()
     
     for i in range(1, NUM_RENTALS + 1):
         slot = random.randint(1, NUM_SLOTS)
+        slot_info = slot_by_id[slot]
         borrower = random.choice(user_ids_list)
         start_at = base_time + timedelta(days=random.randint(0, 30), hours=random.randint(7, 20))
         
@@ -193,7 +233,7 @@ def generate_massive_data():
                 
         if rental_status == "Returned":
             ret_at = (start_at + timedelta(minutes=random.randint(15, 120))).strftime('%Y-%m-%d %H:%M:%S')
-            lat, lng = get_ntu_coord()
+            lat, lng = get_coord_within_radius(slot_info["Init_Lat"], slot_info["Init_Lng"], slot_info["Allowed_Radius"])
             photo = f"ret_{i}.jpg"
         else:
             # 尚未歸還或逾期未還，這些欄位應為 NULL
@@ -229,7 +269,7 @@ def generate_massive_data():
             "Reporter_id": random.choice(user_ids_list), 
             "Target_id": random.choice(user_ids_list), 
             "Rental_id": random.randint(1, NUM_RENTALS), 
-            "Report_Type": random.choice(['Abandoned', 'Vandalism', 'Password Leak', 'Other']), 
+            "Report_Type": random.choice(['Abandoned', 'Vandalism', 'Password_Leak', 'Other']), 
             "Evidence_Photo": f"ev_{i}.jpg", 
             "Status": rep_status, 
             "Created_At": created_at.strftime('%Y-%m-%d %H:%M:%S'), 
