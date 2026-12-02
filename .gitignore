@@ -1,9 +1,14 @@
+# 相依套件與建置產物
 node_modules
 dist
+
+# 環境變數
 .env.local
 *.local
-archive/
+
+# 作業系統
 .DS_Store
 
-# 原始資料檔（YouBike 票證、快照等），檔案過大不進版控
+# 個人草稿與大型資料（不進版控）
+archive/
 data/
