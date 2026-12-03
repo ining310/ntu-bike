@@ -232,25 +232,27 @@ export default function MapPage() {
                 <div className="mb-3.5">
                   <p className="mb-2 text-xs font-medium text-muted">最快取車（依步行距離）</p>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <button disabled={!nearest.b} onClick={() => nearest.b && pick(`b${nearest.b.slot.slotId}`)} className="rounded-2xl bg-soft px-3 py-2.5 text-left disabled:opacity-50">
+                    <button disabled={!nearest.b} onClick={() => nearest.b && pick(`b${nearest.b.slot.slotId}`)} className="min-h-[92px] min-w-0 rounded-2xl bg-soft px-3 py-2.5 text-left disabled:opacity-50">
                       <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
                         <Bike size={14} />共享車
                       </span>
                       <b className="mt-0.5 block text-xl font-semibold leading-snug">{nearest.b ? `步行 ${walkMinutes(nearest.b.distanceM)} 分` : '附近無車'}</b>
                       {nearest.b && (
                         <small className="block text-xs text-muted">
-                          {nearest.b.landmark.landmarkName} · {formatTime(nearest.b.slot.returnDeadline)} 前歸還
+                          <span className="block truncate">{nearest.b.landmark.landmarkName}</span>
+                          <span className="block truncate">{formatTime(nearest.b.slot.returnDeadline)} 前歸還</span>
                         </small>
                       )}
                     </button>
-                    <button disabled={!nearest.t} onClick={() => nearest.t && pick(`s${nearest.t.s.sno}`)} className="rounded-2xl bg-soft px-3 py-2.5 text-left disabled:opacity-50">
+                    <button disabled={!nearest.t} onClick={() => nearest.t && pick(`s${nearest.t.s.sno}`)} className="min-h-[92px] min-w-0 rounded-2xl bg-soft px-3 py-2.5 text-left disabled:opacity-50">
                       <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
                         <MapPin size={14} />YouBike
                       </span>
                       <b className="mt-0.5 block text-xl font-semibold leading-snug">{nearest.t ? `步行 ${walkMinutes(nearest.t.d)} 分` : '附近無車'}</b>
                       {nearest.t && (
                         <small className="block text-xs text-muted">
-                          {nearest.t.s.sna.replace(/^YouBike2\.0_|^臺大/, '')} · {nearest.t.s.availableRentBikes} 輛 · {turnoverLabel(nearest.t.s.turnoverPerHour).text}
+                          <span className="block truncate">{nearest.t.s.sna.replace(/^YouBike2\.0_|^臺大/, '')}</span>
+                          <span className="block truncate">{nearest.t.s.availableRentBikes} 輛 · {turnoverLabel(nearest.t.s.turnoverPerHour).text}</span>
                         </small>
                       )}
                     </button>

@@ -31,6 +31,12 @@ export function DragSheet({ snap, onSnapChange, header, children, peekHeight = 1
   const heights: Record<SnapKey, number> = { peek: peekHeight, half: Math.round(parentH * 0.54), full: Math.round(parentH * 0.9) }
   const h = drag ?? heights[snap]
 
+  // 讓地圖的版權標示跟著抽屜上緣移動，避免被抽屜蓋住或壓在卡片上
+  useLayoutEffect(() => {
+    const p = box.current?.parentElement
+    p?.style.setProperty('--sheet-h', `${h}px`)
+  }, [h])
+
   const onDown = (e: React.PointerEvent) => {
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     start.current = { y: e.clientY, h: heights[snap], t: Date.now() }

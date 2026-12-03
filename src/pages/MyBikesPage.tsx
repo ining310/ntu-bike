@@ -25,12 +25,8 @@ export default function MyBikesPage() {
 
   return (
     <div>
-      <header className="flex items-center justify-between px-5 pb-2 pt-[max(20px,env(safe-area-inset-top))]">
+      <header className="px-5 pb-2 pt-[max(20px,env(safe-area-inset-top))]">
         <h1 className="text-[26px] font-bold">我的單車</h1>
-        <Button size="sm" onClick={() => nav('/bikes/new')}>
-          <Plus size={18} />
-          新增
-        </Button>
       </header>
 
       <div className="space-y-4 px-4 pb-4">
@@ -96,10 +92,12 @@ export default function MyBikesPage() {
                     onKeyDown={(e) => e.key === 'Enter' && nav(`/bikes/${v.bike.bikeId}`)}
                     className="flex w-full cursor-pointer overflow-hidden rounded-card border border-line text-left hover:bg-soft/60"
                   >
-                    <div className="w-[112px] shrink-0 self-stretch">
-                      <BikeArt features={v.bike.features} />
+                    <div className="w-[112px] shrink-0 self-start p-2.5">
+                      <div className="overflow-hidden rounded-[14px]">
+                        <BikeArt features={v.bike.features} />
+                      </div>
                     </div>
-                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 px-3.5 py-3">
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-3 pr-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="truncate text-[16px] font-semibold">{api.bikeTitle(v.bike)}</h3>
                         <Pill tone={st.tone}>{st.text}</Pill>
@@ -108,6 +106,7 @@ export default function MyBikesPage() {
                       {v.bike.status === 'Available' && !v.activeSlot ? (
                         <div>
                           <Button
+                            variant="secondary"
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation()
@@ -126,6 +125,16 @@ export default function MyBikesPage() {
               )
             })}
           </ul>
+        )}
+
+        {bikes.data && bikes.data.length > 0 && (
+          <button
+            onClick={() => nav('/bikes/new')}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-card border border-dashed border-line text-[15px] font-semibold text-muted transition-colors hover:bg-soft/60"
+          >
+            <Plus size={18} />
+            新增單車
+          </button>
         )}
       </div>
     </div>

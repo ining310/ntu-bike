@@ -239,6 +239,10 @@ input[type='range'] {
 .leaflet-control-attribution {
   font-size: 10px !important;
 }
+/* 有底部抽屜的地圖：版權標示貼在抽屜上緣 */
+.leaflet-bottom.leaflet-right {
+  bottom: var(--sheet-h, 0px);
+}
 
 .safe-b {
   padding-bottom: max(0px, env(safe-area-inset-bottom, 0px));

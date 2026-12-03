@@ -220,7 +220,7 @@ export default function SlotFormPage() {
         <div className="mt-2.5 rounded-2xl bg-soft px-3.5 py-3">
           <div className="flex items-center justify-between gap-2.5">
             <div>
-              <p className="text-xs text-muted">最晚歸還時間（最晚 {fmt(maxM)}）</p>
+              <p className="text-xs text-muted">最晚歸還時間{maxM !== CLOSE_MIN ? `（最晚 ${fmt(maxM)}）` : ''}</p>
               <p className="text-[28px] font-semibold leading-[1.15] tabular-nums">
                 {fmt(minutes)}
                 <small className="ml-1.5 text-[12.5px] font-normal text-muted">{minutes >= CLOSE_MIN && !dev ? '營運結束前' : relative(minutes)}</small>
