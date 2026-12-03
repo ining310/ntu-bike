@@ -1,0 +1,212 @@
+[
+  {
+    "Landmark_id": 1,
+    "Landmark_Name": "總圖書館",
+    "Center_Lat": 25.017549,
+    "Center_Lng": 121.540946,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 2,
+    "Landmark_Name": "校門口",
+    "Center_Lat": 25.016922,
+    "Center_Lng": 121.533842,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 3,
+    "Landmark_Name": "學生活動中心",
+    "Center_Lat": 25.018024,
+    "Center_Lng": 121.54011,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 4,
+    "Landmark_Name": "醉月湖",
+    "Center_Lat": 25.020174,
+    "Center_Lng": 121.537608,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 5,
+    "Landmark_Name": "小福樓",
+    "Center_Lat": 25.018443,
+    "Center_Lng": 121.53736,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 6,
+    "Landmark_Name": "體育館",
+    "Center_Lat": 25.01971,
+    "Center_Lng": 121.536489,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 7,
+    "Landmark_Name": "普通大樓",
+    "Center_Lat": 25.018548,
+    "Center_Lng": 121.536743,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 8,
+    "Landmark_Name": "資訊大樓",
+    "Center_Lat": 25.019516,
+    "Center_Lng": 121.54164,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 9,
+    "Landmark_Name": "第二學生活動中心",
+    "Center_Lat": 25.012936,
+    "Center_Lng": 121.536608,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 10,
+    "Landmark_Name": "舟山路口",
+    "Center_Lat": 25.014407,
+    "Center_Lng": 121.534981,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 11,
+    "Landmark_Name": "博雅教學館",
+    "Center_Lat": 25.018894,
+    "Center_Lng": 121.536665,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 12,
+    "Landmark_Name": "共同教學館",
+    "Center_Lat": 25.01579,
+    "Center_Lng": 121.537593,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 13,
+    "Landmark_Name": "新生教學館",
+    "Center_Lat": 25.019735,
+    "Center_Lng": 121.538423,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 14,
+    "Landmark_Name": "社會科學院",
+    "Center_Lat": 25.020759,
+    "Center_Lng": 121.542308,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 15,
+    "Landmark_Name": "霖澤館",
+    "Center_Lat": 25.020551,
+    "Center_Lng": 121.543818,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 16,
+    "Landmark_Name": "管理學院一號館",
+    "Center_Lat": 25.013929,
+    "Center_Lng": 121.538043,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 17,
+    "Landmark_Name": "女九宿舍",
+    "Center_Lat": 25.019618,
+    "Center_Lng": 121.539403,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 18,
+    "Landmark_Name": "綜合體育館",
+    "Center_Lat": 25.021608,
+    "Center_Lng": 121.535175,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 19,
+    "Landmark_Name": "明達館",
+    "Center_Lat": 25.017831,
+    "Center_Lng": 121.544355,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 20,
+    "Landmark_Name": "機械系館",
+    "Center_Lat": 25.019046,
+    "Center_Lng": 121.539588,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 21,
+    "Landmark_Name": "植物標本館",
+    "Center_Lat": 25.016466,
+    "Center_Lng": 121.535192,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 22,
+    "Landmark_Name": "行政大樓",
+    "Center_Lat": 25.01604,
+    "Center_Lng": 121.536787,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 23,
+    "Landmark_Name": "文學院",
+    "Center_Lat": 25.017875,
+    "Center_Lng": 121.536763,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 24,
+    "Landmark_Name": "工學院綜合大樓",
+    "Center_Lat": 25.018969,
+    "Center_Lng": 121.540563,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 25,
+    "Landmark_Name": "博理館",
+    "Center_Lat": 25.019288,
+    "Center_Lng": 121.542271,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 26,
+    "Landmark_Name": "天文數學館",
+    "Center_Lat": 25.021333,
+    "Center_Lng": 121.538206,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 27,
+    "Landmark_Name": "生命科學館",
+    "Center_Lat": 25.015415,
+    "Center_Lng": 121.538731,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 28,
+    "Landmark_Name": "男一舍",
+    "Center_Lat": 25.016444,
+    "Center_Lng": 121.544413,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 29,
+    "Landmark_Name": "大一女舍",
+    "Center_Lat": 25.015031,
+    "Center_Lng": 121.534865,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 30,
+    "Landmark_Name": "小小福",
+    "Center_Lat": 25.015447,
+    "Center_Lng": 121.537098,
+    "Status": "Active"
+  }
+]

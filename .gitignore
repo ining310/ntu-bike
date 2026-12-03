@@ -12,3 +12,13 @@ dist
 # 個人草稿與大型資料（不進版控）
 archive/
 .DS_Store
+
+# Python 暫存與資料生成輸出（不進版控）
+__pycache__/
+*.py[cod]
+*.zip
+data/*.sql
+ntu_p2p_bike_massive.sql
+data/ntu_p2p_bike_csv_data/
+data/*.csv
+!data/stations_ntu_2026-10-26.csv
