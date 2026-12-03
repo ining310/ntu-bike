@@ -1,0 +1,187 @@
+import { randomBytes } from 'node:crypto'
+import { decryptLockPassword, tokenHash, verifyPassword } from './security.mjs'
+import {
+  ApiError, activeRental, borrow, getRental, getSlot, listSlots, notFound, profile, queryPosition,
+  rate, rentalHistory, returnBike, returnPhoto, reviews,
+} from './rentals.mjs'
+
+const sessionSeconds = 8 * 60 * 60
+const cookieName = 'ntubike_session'
+
+function getToken(request) {
+  return request.headers.cookie?.match(/(?:^|;\s*)ntubike_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? null
+}
+
+function cookie(response, value, maxAge) {
+  const secure = process.env.NTUBIKE_SECURE_COOKIES === '1' ? '; Secure' : ''
+  response.setHeader('Set-Cookie', `${cookieName}=${value}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`)
+}
+
+async function sessionUser(db, request) {
+  const token = getToken(request)
+  if (!token) return null
+  const { rows } = await db.query(`SELECT u.user_id
+    FROM app_session s JOIN app_user u USING (user_id)
+    WHERE s.token_hash = $1 AND s.expires_at > statement_timestamp() AND u.status = 'Active'`, [tokenHash(token)])
+  return rows[0]?.user_id ?? null
+}
+
+async function requireUser(db, request) {
+  const userId = await sessionUser(db, request)
+  if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', '請先登入')
+  return userId
+}
+
+function json(response, status, data) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  response.end(JSON.stringify(data))
+}
+
+async function readBody(request) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length
+    if (size > 1_500_000) {
+      request.resume()
+      throw new ApiError(413, 'INVALID', '上傳內容超過大小限制')
+    }
+    chunks.push(chunk)
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new SyntaxError()
+    return value
+  } catch {
+    throw new ApiError(400, 'INVALID', '請提供有效的 JSON 資料')
+  }
+}
+
+function parseId(input) {
+  const value = Number(input)
+  if (!Number.isSafeInteger(value) || value < 1) throw new ApiError(400, 'INVALID', '編號格式不正確')
+  return value
+}
+
+async function login(db, request, response) {
+  const { userId, password } = await readBody(request)
+  const invalid = new ApiError(401, 'INVALID_CREDENTIALS', '學號或密碼不正確')
+  if (typeof userId !== 'string' || userId.trim().length > 20 || typeof password !== 'string' || password.length > 256) {
+    throw invalid
+  }
+  const id = userId.trim()
+  const { rows } = await db.query(`SELECT user_id, password_hash FROM app_user
+    WHERE user_id = $1 AND status = 'Active'`, [id])
+  if (!rows[0] || !await verifyPassword(password, rows[0].password_hash)) throw invalid
+  const token = randomBytes(32).toString('hex')
+  const previousToken = getToken(request)
+  await db.query('DELETE FROM app_session WHERE expires_at <= statement_timestamp() OR token_hash = $1',
+    [previousToken ? tokenHash(previousToken) : null])
+  await db.query(`INSERT INTO app_session (token_hash, user_id, expires_at)
+    VALUES ($1, $2, statement_timestamp() + $3 * INTERVAL '1 second')`, [tokenHash(token), id, sessionSeconds])
+  cookie(response, token, sessionSeconds)
+  json(response, 200, await profile(db, id))
+}
+
+async function lockPassword(db, rentalId, userId) {
+  const { rows } = await db.query(`SELECT b.lock_password_encrypted
+    FROM rental r JOIN available_slot s USING (slot_id) JOIN bike b USING (bike_id)
+    WHERE r.rental_id = $1 AND (
+      b.owner_id = $2 OR (r.borrower_id = $2 AND r.status IN ('Ongoing', 'Overdue'))
+    )`, [rentalId, userId])
+  if (!rows[0]) throw notFound()
+  if (!rows[0].lock_password_encrypted) throw new ApiError(409, 'LOCK_NOT_SET', '車主尚未設定大鎖密碼')
+  return decryptLockPassword(rows[0].lock_password_encrypted)
+}
+
+export function createApiHandler(db) {
+  const routes = [
+    ['POST', /^\/api\/auth\/login$/, (request, response) => login(db, request, response)],
+    ['POST', /^\/api\/auth\/logout$/, async (request, response) => {
+      const token = getToken(request)
+      if (token) await db.query('DELETE FROM app_session WHERE token_hash = $1', [tokenHash(token)])
+      cookie(response, '', 0)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/auth\/session$/, async (request, response) => {
+      const userId = await sessionUser(db, request)
+      json(response, 200, userId ? await profile(db, userId) : null)
+    }],
+    ['GET', /^\/api\/slots$/, async (request, response, url) => {
+      json(response, 200, await listSlots(db, await sessionUser(db, request), queryPosition(url.searchParams)))
+    }],
+    ['GET', /^\/api\/slots\/(\d+)$/, async (_request, response, url, id) => {
+      json(response, 200, await getSlot(db, parseId(id), queryPosition(url.searchParams)))
+    }],
+    ['POST', /^\/api\/slots\/(\d+)\/borrow$/, async (request, response, _url, id) => {
+      json(response, 201, await borrow(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['GET', /^\/api\/rentals\/active$/, async (request, response) => {
+      json(response, 200, await activeRental(db, await sessionUser(db, request)))
+    }],
+    ['GET', /^\/api\/rentals$/, async (request, response, url) => {
+      const role = url.searchParams.get('as')
+      if (role !== 'owner' && role !== 'borrower') throw new ApiError(400, 'INVALID', '租借角色不正確')
+      json(response, 200, await rentalHistory(db, await requireUser(db, request), role))
+    }],
+    ['GET', /^\/api\/rentals\/(\d+)$/, async (request, response, _url, id) => {
+      json(response, 200, await getRental(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['GET', /^\/api\/rentals\/(\d+)\/lock-password$/, async (request, response, _url, id) => {
+      json(response, 200, await lockPassword(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['POST', /^\/api\/rentals\/(\d+)\/return$/, async (request, response, _url, id) => {
+      json(response, 200, await returnBike(db, parseId(id), await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/rentals\/(\d+)\/photo$/, async (request, response, _url, id) => {
+      const contents = await returnPhoto(db, parseId(id), await requireUser(db, request))
+      response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': contents.length })
+      response.end(contents)
+    }],
+    ['POST', /^\/api\/rentals\/(\d+)\/ratings$/, async (request, response, _url, id) => {
+      json(response, 201, await rate(db, parseId(id), await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/users\/([a-z0-9-]{1,20})$/i, async (_request, response, _url, id) => {
+      const user = await profile(db, id)
+      if (!user || user.status !== 'Active') throw notFound('查無此使用者')
+      json(response, 200, user)
+    }],
+    ['GET', /^\/api\/users\/([a-z0-9-]{1,20})\/reviews$/i, async (_request, response, url, id) => {
+      const role = url.searchParams.get('as')
+      if (role !== 'Owner' && role !== 'Borrower') throw new ApiError(400, 'INVALID', '評價角色不正確')
+      json(response, 200, await reviews(db, id, role))
+    }],
+  ]
+
+  return async (request, response) => {
+    response.setHeader('Cache-Control', 'no-store')
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    try {
+      if (request.method === 'POST') {
+        if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) {
+          throw new ApiError(415, 'INVALID', '請使用 JSON 格式')
+        }
+        const { origin, host } = request.headers
+        if (origin && origin !== `http://${host}` && origin !== `https://${host}`) {
+          throw new ApiError(403, 'FORBIDDEN', '請由系統網站發出請求')
+        }
+      }
+      const url = new URL(request.url, 'http://local.invalid')
+      for (const [method, pattern, handler] of routes) {
+        if (request.method !== method) continue
+        const match = pattern.exec(url.pathname)
+        if (!match) continue
+        await handler(request, response, url, ...match.slice(1))
+        return
+      }
+      throw notFound('找不到此 API')
+    } catch (error) {
+      if (error instanceof ApiError) {
+        json(response, error.status, { code: error.code, message: error.message, data: error.data })
+      } else {
+        console.error(error)
+        json(response, 500, { code: 'INTERNAL', message: '系統暫時無法處理請求' })
+      }
+    }
+  }
+}
