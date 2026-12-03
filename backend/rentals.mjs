@@ -90,6 +90,104 @@ export async function listSlots(db, userId, position) {
     .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0))
 }
 
+const deadlineFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/
+const slotExists = () => new ApiError(409, 'SLOT_EXISTS', '此單車已有進行中的開放時段，請待時段結束或完成還車')
+
+async function slotTimes(db, input) {
+  const { rows: [times] } = await db.query(`WITH timing AS MATERIALIZED (
+      SELECT clock_timestamp() AS opened, $1::timestamptz AS deadline
+    )
+    SELECT opened::text AS open_at, deadline::text AS return_deadline,
+      (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
+        AND (opened AT TIME ZONE 'Asia/Taipei')::time < TIME '22:00' AS operating,
+      (opened AT TIME ZONE 'Asia/Taipei')::date = (deadline AT TIME ZONE 'Asia/Taipei')::date AS same_day,
+      (deadline AT TIME ZONE 'Asia/Taipei')::time <= TIME '22:00' AS before_close,
+      deadline >= opened + INTERVAL '10 minutes' AS enough_time
+    FROM timing`, [input])
+
+  if (!times.operating) throw new ApiError(409, 'OUT_OF_HOURS', '營運時間為 07:00 至 22:00')
+  if (!times.same_day) throw new ApiError(400, 'INVALID', '歸還期限須為台北時間當日')
+  if (!times.before_close) throw new ApiError(400, 'INVALID', '歸還期限最晚為 22:00')
+  if (!times.enough_time) throw new ApiError(400, 'INVALID', '歸還期限須晚於現在至少 10 分鐘')
+  return times
+}
+
+export async function createSlot(db, userId, input) {
+  const { bikeId, landmarkId, returnDeadline, initLat, initLng, initPhoto, allowedRadius } = input
+  if (!Number.isSafeInteger(bikeId) || bikeId < 1 || !Number.isSafeInteger(landmarkId) || landmarkId < 1) {
+    throw new ApiError(400, 'INVALID', '單車或地標編號不正確')
+  }
+  if (typeof returnDeadline !== 'string' || !deadlineFormat.test(returnDeadline)) {
+    throw new ApiError(400, 'INVALID', '歸還期限須為含時區的 ISO 8601 日期時間')
+  }
+  if (!Number.isInteger(allowedRadius) || allowedRadius < 10 || allowedRadius > 500) {
+    throw new ApiError(400, 'INVALID', '容許還車半徑須介於 10 至 500 公尺')
+  }
+  if (!validPosition(initLat, initLng) || initLat < 25.0105 || initLat > 25.0245
+      || initLng < 121.5325 || initLng > 121.5475) {
+    throw new ApiError(400, 'INVALID', '停放位置須在台大校園範圍內')
+  }
+  const contents = decodePhoto(initPhoto, '停放實景照片')
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
+    // Serialize listing attempts per bike, then coordinate with borrow/return on its slot.
+    const { rows: [bike] } = await client.query(
+      'SELECT status FROM bike WHERE bike_id = $1 AND owner_id = $2 FOR NO KEY UPDATE', [bikeId, userId],
+    )
+    if (!bike) throw notFound('找不到此單車')
+    if (bike.status !== 'Available') throw new ApiError(409, 'BIKE_UNAVAILABLE', '此單車目前無法開放借用')
+
+    const landmark = await client.query("SELECT 1 FROM landmark WHERE landmark_id = $1 AND status = 'Active' FOR SHARE", [landmarkId])
+    if (!landmark.rowCount) throw new ApiError(400, 'INVALID', '請選擇可用的停放地標')
+    const { rows: [previous] } = await client.query(`SELECT slot_id FROM available_slot
+      WHERE bike_id = $1 AND status IN ('Open', 'Unreturned') FOR UPDATE`, [bikeId])
+    const times = await slotTimes(client, returnDeadline)
+    if (previous) {
+      const closed = await client.query(`UPDATE available_slot s SET status = 'Closed'
+        WHERE slot_id = $1 AND status = 'Open' AND return_deadline <= $2 AND NOT EXISTS (
+          SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.status IN ('Ongoing', 'Overdue')
+        )`, [previous.slot_id, times.open_at])
+      if (!closed.rowCount) throw slotExists()
+    }
+
+    const { rows: [{ slot }] } = await client.query(`WITH next_slot AS (
+        SELECT nextval(pg_get_serial_sequence('available_slot', 'slot_id')) AS slot_id
+      )
+      INSERT INTO available_slot (
+        slot_id, bike_id, landmark_id, open_at, return_deadline, init_lat, init_lng, init_photo, allowed_radius, status
+      )
+      SELECT slot_id, $1, $2, $3, $4, $5, $6, '/api/slots/' || slot_id || '/photo', $7, 'Open'
+      FROM next_slot
+      RETURNING to_jsonb(available_slot) AS slot`,
+    [bikeId, landmarkId, times.open_at, times.return_deadline, initLat, initLng, allowedRadius])
+    await client.query('INSERT INTO slot_photo (slot_id, contents) VALUES ($1, $2)', [slot.slot_id, contents])
+    await client.query('COMMIT')
+    return camel(slot)
+  } catch (error) {
+    await client.query('ROLLBACK')
+    if (error.code === '23505' && error.constraint === 'available_slot_one_active_per_bike') throw slotExists()
+    if (error.code === '22007' || error.code === '22008') throw new ApiError(400, 'INVALID', '歸還期限不正確')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+export async function getSlotPhoto(db, slotId, userId) {
+  const { rows: [photo] } = await db.query(`SELECT p.contents FROM slot_photo p
+    JOIN available_slot s USING (slot_id)
+    JOIN bike b USING (bike_id)
+    JOIN app_user owner ON owner.user_id = b.owner_id
+    WHERE p.slot_id = $1 AND (
+      (b.status = 'Available' AND owner.status = 'Active') OR b.owner_id = $2 OR EXISTS (
+        SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.borrower_id = $2
+      )
+    )`, [slotId, userId])
+  if (!photo) throw notFound('找不到此停放照片')
+  return photo.contents
+}
+
 const rentalSelect = `
   SELECT to_jsonb(r) AS rental, b.owner_id
   FROM rental r JOIN available_slot s USING (slot_id) JOIN bike b USING (bike_id)`
@@ -172,13 +270,13 @@ export async function rentalHistory(db, userId, role) {
   return Promise.all(rows.map((row) => rentalView(db, camel(row.rental))))
 }
 
-function decodePhoto(photo) {
+function decodePhoto(photo, label = '還車照片') {
   const match = typeof photo === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo)
-  if (!match) throw new ApiError(400, 'PHOTO_REQUIRED', '請上傳 JPEG 還車照片')
+  if (!match) throw new ApiError(400, 'PHOTO_REQUIRED', `請上傳 JPEG ${label}`)
   const bytes = Buffer.from(match[1], 'base64')
   if (bytes.length < 4 || bytes.length > 1024 * 1024 || bytes.readUInt16BE(0) !== 0xffd8
       || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) {
-    throw new ApiError(400, 'INVALID', '還車照片格式不正確或超過 1 MB')
+    throw new ApiError(400, 'INVALID', `${label}格式不正確或超過 1 MB`)
   }
   return bytes
 }
