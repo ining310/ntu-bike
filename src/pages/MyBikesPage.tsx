@@ -4,8 +4,8 @@ import * as api from '../api'
 import { useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
 import { formatDate, formatTime, scoreText } from '../lib/format'
-import { placeholderPhoto } from '../lib/photo'
-import { Button, EmptyState, ErrorState, Photo, Pill, Skeleton } from '../components/ui'
+import { BikeArt } from '../components/BikeArt'
+import { Button, EmptyState, ErrorState, Pill, Skeleton } from '../components/ui'
 import type { BikeView } from '../types'
 
 function slotLine(v: BikeView): { text: string; tone: 'good' | 'warn' | 'bad' | 'neutral' | 'dark' } {
@@ -25,12 +25,8 @@ export default function MyBikesPage() {
 
   return (
     <div>
-      <header className="flex items-center justify-between px-5 pb-2 pt-[max(20px,env(safe-area-inset-top))]">
+      <header className="px-5 pb-2 pt-[max(20px,env(safe-area-inset-top))]">
         <h1 className="text-[26px] font-bold">我的單車</h1>
-        <Button size="sm" onClick={() => nav('/bikes/new')}>
-          <Plus size={18} />
-          新增
-        </Button>
       </header>
 
       <div className="space-y-4 px-4 pb-4">
@@ -89,23 +85,56 @@ export default function MyBikesPage() {
               const st = slotLine(v)
               return (
                 <li key={v.bike.bikeId}>
-                  <button onClick={() => nav(`/bikes/${v.bike.bikeId}`)} className="flex w-full overflow-hidden rounded-card border border-line text-left hover:bg-soft/60">
-                    <Photo src={v.activeSlot?.initPhoto ?? placeholderPhoto(v.bike.bikeId, '')} alt="" className="h-[112px] w-[112px] shrink-0" />
-                    <div className="flex min-w-0 flex-1 flex-col justify-between px-3.5 py-3">
+                  <div
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => nav(`/bikes/${v.bike.bikeId}`)}
+                    onKeyDown={(e) => e.key === 'Enter' && nav(`/bikes/${v.bike.bikeId}`)}
+                    className="flex w-full cursor-pointer overflow-hidden rounded-card border border-line text-left hover:bg-soft/60"
+                  >
+                    <div className="w-[112px] shrink-0 self-start p-2.5">
+                      <div className="overflow-hidden rounded-[14px]">
+                        <BikeArt features={v.bike.features} />
+                      </div>
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-3 pr-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="truncate text-[16px] font-semibold">{api.bikeTitle(v.bike)}</h3>
                         <Pill tone={st.tone}>{st.text}</Pill>
                       </div>
                       <p className="truncate text-[13px] text-muted">{v.bike.features.join('、')}</p>
-                      <p className="truncate text-[13px]">
-                        {v.activeSlot && v.activeLandmark ? `${v.activeLandmark.landmarkName} · ${formatTime(v.activeSlot.returnDeadline)} 前` : '點選以開放借用'}
-                      </p>
+                      {v.bike.status === 'Available' && !v.activeSlot ? (
+                        <div>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              nav(`/bikes/${v.bike.bikeId}/open`)
+                            }}
+                          >
+                            開放借用
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="truncate text-[13px]">{v.activeSlot && v.activeLandmark ? `${v.activeLandmark.landmarkName} · ${formatTime(v.activeSlot.returnDeadline)} 前` : '維修中，暫不開放'}</p>
+                      )}
                     </div>
-                  </button>
+                  </div>
                 </li>
               )
             })}
           </ul>
+        )}
+
+        {bikes.data && bikes.data.length > 0 && (
+          <button
+            onClick={() => nav('/bikes/new')}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-card border border-dashed border-line text-[15px] font-semibold text-muted transition-colors hover:bg-soft/60"
+          >
+            <Plus size={18} />
+            新增單車
+          </button>
         )}
       </div>
     </div>

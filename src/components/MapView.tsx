@@ -8,7 +8,7 @@ export interface MapMarker {
   lat: number
   lng: number
   label: string
-  tone?: 'default' | 'muted' | 'station' | 'landmark' | 'dot'
+  tone?: 'default' | 'muted' | 'station' | 'landmark' | 'dot' | 'rank'
   level?: 'ok' | 'low' | 'empty' // 站點車況（tone=station）
 }
 
@@ -25,17 +25,20 @@ interface Props {
   className?: string
   interactive?: boolean
   cluster?: boolean // 鄰近標記合併為圓圈，放大後分散
+  cells?: { lat: number; lng: number; level: 1 | 2 | 3 | 4 }[] // 需求熱力格（離散五階，無需求的格子不傳）
+  cellMeters?: number
 }
 
 // 圖資選型待與同學討論；目前使用 OpenStreetMap 標準圖磚（低流量展示用途），並以 CSS 降低飽和度
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
-export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true, cluster = false }: Props) {
+export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true, cluster = false, cells, cellMeters = 14 }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const markerLayer = useRef<L.LayerGroup | null>(null) // 一般標記（不聚合）
   const clusterLayer = useRef<L.LayerGroup | null>(null) // 站點標記（cluster 時聚合）
   const extra = useRef<L.LayerGroup | null>(null)
+  const cellLayer = useRef<L.LayerGroup | null>(null)
   const clickRef = useRef(onMapClick)
   const selectRef = useRef(onSelect)
   clickRef.current = onMapClick
@@ -76,6 +79,7 @@ export function MapView({ markers = [], selectedId, onSelect, me, circle, center
         })
       : L.layerGroup()
     ).addTo(m)
+    cellLayer.current = L.layerGroup().addTo(m)
     extra.current = L.layerGroup().addTo(m)
     m.on('click', (e: L.LeafletMouseEvent) => clickRef.current?.(e.latlng.lat, e.latlng.lng))
     map.current = m
@@ -109,6 +113,21 @@ export function MapView({ markers = [], selectedId, onSelect, me, circle, center
       marker.addTo(layer)
     })
   }, [markers, selectedId])
+
+  // 需求熱力格：canvas 繪製，五階以不同深淺的石墨色表示
+  useEffect(() => {
+    const layer = cellLayer.current
+    if (!layer) return
+    layer.clearLayers()
+    if (!cells?.length) return
+    const canvas = L.canvas({ padding: 0.3 })
+    const OPACITY = [0, 0.14, 0.28, 0.46, 0.7]
+    const dLat = cellMeters / 111000
+    cells.forEach((c) => {
+      const dLng = cellMeters / (111000 * Math.cos((c.lat * Math.PI) / 180))
+      L.rectangle([[c.lat - dLat / 2 + dLat * 0.02, c.lng - dLng / 2 + dLng * 0.02], [c.lat + dLat / 2 - dLat * 0.02, c.lng + dLng / 2 - dLng * 0.02]], { renderer: canvas, stroke: false, fillColor: '#2b2b2e', fillOpacity: OPACITY[c.level], interactive: false }).addTo(layer)
+    })
+  }, [cells, cellMeters])
 
   // 我的位置與還車範圍
   useEffect(() => {

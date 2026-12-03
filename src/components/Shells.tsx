@@ -4,7 +4,7 @@ import { useApp } from '../context/App'
 import { PageSkeleton } from './ui'
 
 const ITEMS = [
-  { to: '/', label: '地圖', icon: MapPin, end: true },
+  { to: '/', label: '探索', icon: MapPin, end: true },
   { to: '/bikes', label: '我的單車', icon: Bike, end: false },
   { to: '/records', label: '紀錄', icon: Clock, end: false },
   { to: '/account', label: '帳號', icon: User, end: false },
@@ -16,11 +16,12 @@ function BottomNav() {
   return (
     <nav aria-label="主選單" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-16 max-w-[480px] border-t border-line bg-white pb-[env(safe-area-inset-bottom)] box-content">
       {items.map(({ to, label, icon: Icon, end }) => (
-        <NavLink key={to} to={to} end={end} aria-label={label} className={({ isActive }) => `relative flex flex-1 items-center justify-center ${isActive ? 'text-ink' : 'text-muted'}`}>
+        <NavLink key={to} to={to} end={end} className={({ isActive }) => `relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${isActive ? 'font-semibold text-ink' : 'font-medium text-muted'}`}>
           {({ isActive }) => (
             <>
               <span className={`absolute top-0 h-0.5 w-8 rounded-full ${isActive ? 'bg-accent' : 'bg-transparent'}`} />
-              <Icon size={26} strokeWidth={isActive ? 2.3 : 1.7} />
+              <Icon size={24} strokeWidth={isActive ? 2.3 : 1.7} />
+              {label}
             </>
           )}
         </NavLink>

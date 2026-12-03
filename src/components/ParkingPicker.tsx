@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronLeft } from 'lucide-react'
+import * as api from '../api'
+import type { ParkingDemand, ParkingSpot } from '../api'
+import { useAsync } from '../lib/useAsync'
+import { CAMPUS_CENTER } from '../lib/config'
+import { MapView, type MapMarker } from './MapView'
+import { Button, Skeleton } from './ui'
+
+export interface PickedSpot {
+  lat: number
+  lng: number
+  name: string
+  prob: number
+  hour: number
+}
+
+const NOW_H = () => {
+  const d = new Date()
+  return d.getHours() + d.getMinutes() / 60
+}
+const fmtH = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`
+const relH = (h: number) => {
+  const d = h - NOW_H()
+  if (d <= 0.25) return '現在'
+  const r = Math.round(d * 2) / 2
+  return `約 ${r} 小時後`
+}
+const SWATCH = [0, 14, 28, 46, 70]
+
+interface Props {
+  initial: { lat: number; lng: number } | null
+  bikeLabel: string
+  landmarkName: string
+  defaultHour: number
+  onClose: () => void
+  onConfirm: (s: PickedSpot) => void
+}
+
+/** 調整停放位置：以離散熱力格顯示各時段的借車需求，並推薦前三名。全螢幕步驟，返回時表單內容保留。 */
+export function ParkingPicker({ initial, bikeLabel, landmarkName, defaultHour, onClose, onConfirm }: Props) {
+  const [hour, setHour] = useState(Math.min(22, Math.max(7, Math.round(defaultHour * 2) / 2)))
+  const [spot, setSpot] = useState<ParkingSpot | null>(null)
+  const last = useRef<ParkingDemand | null>(null)
+  const demand = useAsync(() => api.getParkingDemand(hour), [hour])
+  if (demand.data) last.current = demand.data
+  const d = demand.data ?? last.current
+
+  // 換時段時，已選位置重新評估
+  useEffect(() => {
+    if (spot) void api.getParkingScore(hour, spot.lat, spot.lng).then(setSpot)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hour])
+
+  const markers: MapMarker[] = [
+    ...(d?.top ?? []).map((t, i) => ({ id: `r${i}`, lat: t.lat, lng: t.lng, label: String(i + 1), tone: 'rank' as const })),
+    ...(spot ? [{ id: 'spot', lat: spot.lat, lng: spot.lng, label: '停放位置', tone: 'landmark' as const }] : []),
+  ]
+  const rankIdx = spot && d ? d.top.findIndex((t) => Math.abs(t.lat - spot.lat) < 1e-7 && Math.abs(t.lng - spot.lng) < 1e-7) : -1
+
+  async function pickAt(lat: number, lng: number) {
+    setSpot(await api.getParkingScore(hour, lat, lng))
+  }
+
+  return (
+    <div className="fade-in fixed inset-0 z-[1400] mx-auto flex max-w-[480px] flex-col bg-white" role="dialog" aria-label="調整停放位置">
+      <header className="flex h-[60px] shrink-0 items-center gap-2 border-b border-line px-2.5 pt-[env(safe-area-inset-top)] box-content">
+        <button aria-label="返回" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-soft">
+          <ChevronLeft size={20} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <b className="block truncate text-base font-semibold leading-tight">調整停放位置</b>
+          <small className="block truncate text-xs text-muted">
+            {bikeLabel} · {landmarkName}
+          </small>
+        </div>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        <MapView
+          className="absolute inset-0"
+          center={initial ?? CAMPUS_CENTER}
+          zoom={17}
+          markers={markers}
+          selectedId={rankIdx >= 0 ? `r${rankIdx}` : null}
+          onSelect={(id) => {
+            if (id[0] === 'r' && d) {
+              const t = d.top[Number(id.slice(1))]
+              if (t) setSpot({ ...t })
+            }
+          }}
+          onMapClick={pickAt}
+          cells={d?.cells}
+          cellMeters={d?.cellMeters}
+        />
+        <div className="pointer-events-none absolute left-3.5 top-3 z-[500] flex h-[34px] items-center gap-2 rounded-full bg-white px-3 text-xs font-medium text-muted shadow-float">
+          <span>需求</span>
+          <span className="flex gap-0.5" aria-hidden="true">
+            {SWATCH.map((p, i) => (
+              <i key={i} className="block size-3.5 rounded border border-line" style={{ background: i ? `color-mix(in srgb, var(--color-accent) ${p}%, transparent)` : '#fff' }} />
+            ))}
+          </span>
+          <span>低 → 高</span>
+        </div>
+      </div>
+
+      <div className="relative z-[600] shrink-0 rounded-t-[24px] bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3.5 shadow-sheet">
+        <div className="mb-2.5">
+          <div className="flex items-baseline justify-between text-[12.5px] text-muted">
+            <span>
+              <b className="mr-1.5 text-xl font-semibold tabular-nums text-ink">{fmtH(hour)}</b>
+              {relH(hour)}
+            </span>
+            <span>想被借出的時間</span>
+          </div>
+          <input type="range" min={7} max={22} step={0.5} value={hour} onChange={(e) => setHour(Number(e.target.value))} aria-label="想被借出的時間" className="h-[30px] w-full" style={{ accentColor: 'var(--color-accent)' }} />
+          <div className="-mt-0.5 flex justify-between text-[11px] text-muted">
+            <span>07:00</span>
+            <span>12:00</span>
+            <span>17:00</span>
+            <span>22:00</span>
+          </div>
+        </div>
+
+        {!d ? (
+          <Skeleton className="mb-2.5 h-[78px] w-full" />
+        ) : d.top.length ? (
+          <div className="mb-2.5 grid grid-cols-3 gap-2">
+            {d.top.map((t, i) => (
+              <button key={i} onClick={() => setSpot({ ...t })} className={`block rounded-2xl bg-soft p-2 text-left ${rankIdx === i ? 'bg-ink/10 outline outline-[1.5px] outline-ink' : ''}`}>
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold leading-tight">
+                  <i className="grid size-5 shrink-0 place-items-center rounded-full bg-ink text-[11px] not-italic text-white">{i + 1}</i>
+                  <span className="truncate">{t.name.replace(/附近$/, '')}</span>
+                </span>
+                <b className="mt-0.5 block text-xl font-semibold leading-tight">{t.prob}%</b>
+                <small className="text-[11px] text-muted">預估被借機率</small>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="mb-2.5 text-[13px] text-muted">這個時段各處需求都偏低，放哪裡都差不多。</p>
+        )}
+
+        <div className="mb-2.5 min-h-[54px] rounded-xl bg-soft px-3 py-2.5 text-[13px]">
+          {spot ? (
+            <>
+              <b className="font-semibold">{spot.name}</b>　預估 {spot.prob}% 在 {fmtH(hour)} 前後被借
+              <span className="block text-[12.5px] text-muted">{spot.reason}</span>
+            </>
+          ) : (
+            <span className="text-muted">點地圖上任一處，或選一個推薦位置。</span>
+          )}
+        </div>
+        <Button block disabled={!spot} onClick={() => spot && onConfirm({ lat: spot.lat, lng: spot.lng, name: spot.name, prob: spot.prob, hour })}>
+          <Check size={18} strokeWidth={2.4} />
+          使用此位置
+        </Button>
+      </div>
+    </div>
+  )
+}

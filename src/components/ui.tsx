@@ -268,7 +268,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 }
 
 /* ---------- 照片 ---------- */
-export function PhotoPicker({ value, onChange, label = '拍攝或選擇照片', capture = true, hint }: { value: string | null; onChange: (v: string | null) => void; label?: string; capture?: boolean; hint?: string }) {
+export function PhotoPicker({ value, onChange, label = '拍攝或選擇照片', capture = true, hint, compact = false }: { value: string | null; onChange: (v: string | null) => void; label?: string; capture?: boolean; hint?: string; compact?: boolean }) {
   const ref = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -287,7 +287,29 @@ export function PhotoPicker({ value, onChange, label = '拍攝或選擇照片', 
   return (
     <div>
       <input ref={ref} type="file" accept="image/*" capture={capture ? 'environment' : undefined} hidden onChange={(e) => pick(e.target.files?.[0])} />
-      <button
+      {compact && (
+        <button
+          type="button"
+          onClick={() => ref.current?.click()}
+          className={`flex h-[60px] w-full items-center gap-3 rounded-2xl border px-3 text-left text-[13px] ${value ? 'border-good bg-good-bg text-good' : 'border-dashed border-[#bdbdc2] text-muted'}`}
+        >
+          {value ? (
+            <>
+              <img src={value} alt="已選擇的照片" className="size-11 shrink-0 rounded-lg object-cover" />
+              <b className="flex-1 font-semibold">已上傳照片，點一下重拍</b>
+            </>
+          ) : (
+            <>
+              <Camera size={24} className="shrink-0" />
+              <span className="min-w-0 flex-1">
+                <b className="block text-sm font-semibold text-ink">{busy ? '處理中…' : label}</b>
+                {hint}
+              </span>
+            </>
+          )}
+        </button>
+      )}
+      {!compact && <button
         type="button"
         onClick={() => ref.current?.click()}
         className="relative block aspect-[4/3] w-full overflow-hidden rounded-card border border-dashed border-[#bdbdc2] bg-soft text-muted transition-colors hover:bg-[#ebebed]"
@@ -304,7 +326,7 @@ export function PhotoPicker({ value, onChange, label = '拍攝或選擇照片', 
             {hint && <span className="px-6 text-xs">{hint}</span>}
           </span>
         )}
-      </button>
+      </button>}
       {err && <p className="mt-1 text-xs text-bad">{err}</p>}
     </div>
   )
