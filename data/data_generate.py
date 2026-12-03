@@ -201,10 +201,10 @@ def generate_massive_data():
     # 5. CLEARANCE_SCHEDULE (依狀態對齊過去／未來日期，且確保 Start_Time < End_Time)
     clearance_cols = ["Schedule_id", "Landmark_id", "Scheduled_Date", "Start_Time", "End_Time", "Status"]
     clearance_data = []
-    # 優先包含企劃書提及之淨空地點（明達館、機械系館、植物標本館）
+    # 優先包含企劃書提及之淨空地點（明達館、機械工程館、植物標本館）
     preferred_clearance_lms = [
         lm["Landmark_id"] for lm in landmark_data
-        if lm["Landmark_Name"] in {"明達館", "機械系館", "植物標本館"}
+        if lm["Landmark_Name"] in {"明達館", "機械工程館", "植物標本館"}
     ]
     clearance_plan = [
         ("Planned", today_date + timedelta(days=3), "08:00:00", "12:00:00"),

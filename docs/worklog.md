@@ -46,3 +46,6 @@
   - 時區與時間軸：所有時間戳記統一加上 `+08:00`；`AVAILABLE_SLOT` 嚴格落在台北時間同日 `07:00–22:00` 且同車歷史與進行中時段不重疊；`RENTAL` 依所屬時段區間接力產生且同槽、同借車者均不重疊；`CLEARANCE_SCHEDULE` 依 `Planned`／`Completed`／`Cancelled` 對齊日期並優先涵蓋明達館、機械系館、植物標本館。
   - 跨表狀態一致性：排除 Admin 帳號與停權／維修／下架實體參與進行中交易；排除自借與自檢舉；`Cancelled` 時段無租借、`Closed` 時段僅含 `Returned`、`Open` 時段僅允許 `Ongoing`、`Unreturned` 時段與 `Overdue` 租借一對一對應；`REPORT` 有綁租借者皆為真實當事人且 `Created_At >= Start_At`，`Upheld` 檢舉對象均對應 `Deleted` 帳號。
   - 序列同步：於 `ntu_p2p_bike_massive.sql` 尾端補上 `bike.bike_id`、`landmark.landmark_id`、`available_slot.slot_id`、`rental.rental_id` 之 `setval(pg_get_serial_sequence(...))` 同步語法。
+- 改用台大總務處官方地圖 WFS 新版圖層整合更新 `data/fetch_ntu_landmarks.py` 與 `data/ntu_landmarks.json`（由 30 筆擴充為 **143 筆**）：
+  - 篩選與對齊規則：限定公館校本部範圍（`25.0105–25.0245, 121.5325–121.5475`），排除農牧設施、後勤機電、倉庫、公廁、警衛室、空名、重複名與 `澤霖館` 錯字；車棚僅保留 4 個獨立大型車棚（`四號館車棚`、`第五車棚`、`第七車棚`、`第八車棚`），移除宿舍細分車棚；另以 OSM Overpass API 補齊 WFS 缺漏之 `舟山路口` 與 `辜振甫先生紀念圖書館`（合計 WFS 141 筆 + Overpass 2 筆）。
+  - 保留 `src/api/seed.ts` 既有 10 個地標名稱（確保 `getParkingDemand` 的 `commute`／`study`／`meal` 需求曲線正常觸發），並同步更新 `data/data_generate.py` 之 `CLEARANCE_SCHEDULE` 對應 `明達館`、`機械工程館`、`植物標本館`。
