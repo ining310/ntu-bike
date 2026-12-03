@@ -5,6 +5,9 @@ import * as http from './http'
 // VITE_API=http 時連線真實後端（預設 mock，後端未啟動也能獨立展示）
 const impl: typeof mock = import.meta.env.VITE_API === 'http' ? (http as unknown as typeof mock) : mock
 
+/** 是否連線真實後端（mock 專用的功能，如重設示範資料，連線時不提供） */
+export const usingBackend = import.meta.env.VITE_API === 'http'
+
 export { ApiError, bikeTitle } from './impl'
 export type { LatLng, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from './impl'
 
