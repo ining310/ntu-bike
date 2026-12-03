@@ -12,9 +12,9 @@ DB115-1 期末專案，第 21 組
 
 ## 目前分工與範圍
 - 四人分工：前端 1 人、後端 1 人、資料生成 2 人（Python pipeline，產生貼近真實的測試資料）；另有展示影片、簡報、書面報告需分頭完成。
-- 關聯式資料庫已定為 PostgreSQL；後端語言與框架仍待定案，不要自行假設。
+- 關聯式資料庫為 PostgreSQL；後端為 Node.js（內建 http + pg，見 `backend/`）；NoSQL 用 MongoDB 存 YouBike 歷史快照（未設定時備援 PostgreSQL）。
 - 資料生成以 `data/README.md` 的真實 YouBike 資料為參考；API 契約以 `src/api/` 的函式簽章為準，後端依此實作。
-- 前端必須能獨立運作：後端未定前走 Mock API 層，不要綁死任何後端實作。
+- 前端必須能獨立運作：預設走 Mock API 層，`VITE_API=http` 時連真後端（`src/api/http.ts`）；兩者函式簽章一致。
 - 前端是純 SPA，只透過 API 取得資料；商業規則的最終驗證由後端負責，前端只做即時回饋與防呆。
 
 ## Git
@@ -37,7 +37,7 @@ DB115-1 期末專案，第 21 組
 
 ## 技術堆疊
 - Vite + React + TypeScript + Tailwind CSS（前端）。
-- 資料庫：關聯式為 **PostgreSQL**（可用部分唯一索引、視窗函式等）；NoSQL 與後端語言、框架**待定**。
+- 資料庫：關聯式為 **PostgreSQL**（部分唯一索引、交易與鎖）；NoSQL 為 **MongoDB**（YouBike 歷史快照）；後端 Node.js。
 - 課程硬性要求，設計時要留好介面：
   - 前後端分離、透過 API 傳遞資料。
   - client-server 架構，展示時至少開兩個前端程式連同一個後端，並展示併行控制（例如兩人同時搶同一台車）。
@@ -46,7 +46,7 @@ DB115-1 期末專案，第 21 組
 
 ## 資料層約定（Mock API）
 - 元件**不得**直接寫死資料或直接 `fetch`；一律透過 `src/api/` 模組呼叫。
-- `src/api/` 目前回傳 mock 資料，但函式簽章、回傳型別要照真實 API 的樣子設計，日後換真後端只改這一層。
+- `src/api/` 預設回傳 mock 資料（`impl.ts`），`http.ts` 為真後端實作；函式簽章、回傳型別以真實 API 為準，新增或修改 API 時兩邊與 `docs/api_contract.md` 一起更新。
 - 型別依計畫書資料字典定義：`User`、`Department`、`Bike`、`Landmark`、`ClearanceSchedule`、`AvailableSlot`、`Rental`、`Rating`、`Report`、`YbikeStation`、`YbikeHistory`。
 - 命名：UI 與 TS 內用 camelCase（`ownerId`、`returnDeadline`）；與資料字典的對應（`Owner_id` ↔ `ownerId`）集中在 api 層處理。API 實際格式確定後再回頭修正此條。
 - 狀態值一律用資料字典列舉，不自創：
