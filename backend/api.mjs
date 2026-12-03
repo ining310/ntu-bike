@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { decryptLockPassword, tokenHash, verifyPassword } from './security.mjs'
 import {
-  ApiError, activeRental, borrow, getRental, getSlot, listSlots, notFound, profile, queryPosition,
+  ApiError, activeRental, borrow, createSlot, getRental, getSlot, getSlotPhoto, listSlots, notFound, profile, queryPosition,
   rate, rentalHistory, returnBike, returnPhoto, reviews,
 } from './rentals.mjs'
 
@@ -35,6 +35,11 @@ async function requireUser(db, request) {
 function json(response, status, data) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
   response.end(JSON.stringify(data))
+}
+
+function jpeg(response, contents) {
+  response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': contents.length })
+  response.end(contents)
 }
 
 async function readBody(request) {
@@ -110,8 +115,14 @@ export function createApiHandler(db) {
     ['GET', /^\/api\/slots$/, async (request, response, url) => {
       json(response, 200, await listSlots(db, await sessionUser(db, request), queryPosition(url.searchParams)))
     }],
+    ['POST', /^\/api\/slots$/, async (request, response) => {
+      json(response, 201, await createSlot(db, await requireUser(db, request), await readBody(request)))
+    }],
     ['GET', /^\/api\/slots\/(\d+)$/, async (_request, response, url, id) => {
       json(response, 200, await getSlot(db, parseId(id), queryPosition(url.searchParams)))
+    }],
+    ['GET', /^\/api\/slots\/(\d+)\/photo$/, async (request, response, _url, id) => {
+      jpeg(response, await getSlotPhoto(db, parseId(id), await sessionUser(db, request)))
     }],
     ['POST', /^\/api\/slots\/(\d+)\/borrow$/, async (request, response, _url, id) => {
       json(response, 201, await borrow(db, parseId(id), await requireUser(db, request)))
@@ -134,9 +145,7 @@ export function createApiHandler(db) {
       json(response, 200, await returnBike(db, parseId(id), await requireUser(db, request), await readBody(request)))
     }],
     ['GET', /^\/api\/rentals\/(\d+)\/photo$/, async (request, response, _url, id) => {
-      const contents = await returnPhoto(db, parseId(id), await requireUser(db, request))
-      response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': contents.length })
-      response.end(contents)
+      jpeg(response, await returnPhoto(db, parseId(id), await requireUser(db, request)))
     }],
     ['POST', /^\/api\/rentals\/(\d+)\/ratings$/, async (request, response, _url, id) => {
       json(response, 201, await rate(db, parseId(id), await requireUser(db, request), await readBody(request)))
