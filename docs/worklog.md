@@ -38,3 +38,4 @@
   - 待後續處理：時間區間重疊、跨表狀態衝突與資料真實度調整。
 - 新增檔案：`data/fetch_ntu_landmarks.py`、`data/ntu_landmarks.json`。
   - 呼叫 OpenStreetMap Overpass API（`out center;`）抓取台大校本部範圍內具中文名稱之館舍與地標座標，篩選 30 個代表性地標寫入 `data/ntu_landmarks.json`（保留 `src/api/seed.ts` 既有 10 個地標，並涵蓋主要教學館舍、熱門地標與企劃書淨空排程提及之明達館、機械系館、植物標本館）。
+- 新增 `docs/integration_plan.md`：資料集進資料庫、補齊 API、前後端整合的計畫；YouBike 歷史改用真實 availability 檔 10/20 白天資料進 MongoDB（10/23 資料凍結不用）。
