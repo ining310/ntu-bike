@@ -28,7 +28,7 @@ export function DragSheet({ snap, onSnapChange, header, children, peekHeight = 1
     return () => ro.disconnect()
   }, [])
 
-  const heights: Record<SnapKey, number> = { peek: peekHeight, half: Math.round(parentH * 0.46), full: Math.round(parentH * 0.9) }
+  const heights: Record<SnapKey, number> = { peek: peekHeight, half: Math.round(parentH * 0.54), full: Math.round(parentH * 0.9) }
   const h = drag ?? heights[snap]
 
   const onDown = (e: React.PointerEvent) => {
@@ -65,8 +65,8 @@ export function DragSheet({ snap, onSnapChange, header, children, peekHeight = 1
     onSnapChange(best)
   }
 
-  // 內容區在非全開時不可捲動，避免與拖曳互相干擾
-  const scrollable = snap === 'full' && drag == null
+  // 內容區在收合時不可捲動；拖曳只從把手區開始，不與內容捲動衝突
+  const scrollable = snap !== 'peek' && drag == null
   const inner = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (snap !== 'full' && inner.current) inner.current.scrollTop = 0

@@ -136,13 +136,13 @@ input[type='range'] {
   font-weight: 500;
 }
 .pin.station {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 10px 0 8px;
   background: #fff;
-  border: 2px solid var(--color-accent);
+  border: 1.5px solid var(--color-accent);
   font-weight: 600;
   font-size: 14px;
 }
@@ -173,6 +173,19 @@ input[type='range'] {
   width: 22px;
   height: 22px;
   border-width: 3px;
+}
+.pin.rank {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid var(--color-accent);
+  font-size: 13px;
+}
+.pin.rank.selected {
+  background: var(--color-accent);
+  color: #fff;
 }
 .pin.landmark {
   background: var(--color-accent);
