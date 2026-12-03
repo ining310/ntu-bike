@@ -30,3 +30,13 @@
   - 待後續處理：時間區間重疊、跨表狀態衝突與資料真實度調整。
 - 新增檔案：`data/fetch_ntu_landmarks.py`、`data/ntu_landmarks.json`。
   - 呼叫 OpenStreetMap Overpass API（`out center;`）抓取台大校本部範圍內具中文名稱之館舍與地標座標，篩選 30 個代表性地標寫入 `data/ntu_landmarks.json`（保留 `src/api/seed.ts` 既有 10 個地標，並涵蓋主要教學館舍、熱門地標與企劃書淨空排程提及之明達館、機械系館、植物標本館）。
+
+## 2026-12-04
+- 合併遠端 `origin/main` 最新後端 PostgreSQL migration 進度至 `feat/data-generation`。
+- 修改 `data/data_generate.py` 對齊後端 PostgreSQL Schema 與跨表一致性（維持單一 SQL 輸出與既有密碼佔位格式）：
+  - 表名對齊：將 `USER` 改為 `app_user`（對應後端 `001_rental_tables.sql`）。
+  - 併行與唯一約束：產生 `RENTAL` 時同步控管 `active_slots_for_rentals` 與 `active_borrowers`，確保同一開放時段與同一借車者各自最多僅有一筆 `Ongoing` 或 `Overdue` 租借。
+  - 時區與時間軸：所有時間戳記統一加上 `+08:00`；`AVAILABLE_SLOT` 嚴格落在台北時間同日 `07:00–22:00` 且同車歷史與進行中時段不重疊；`RENTAL` 依所屬時段區間接力產生且同槽、同借車者均不重疊；`CLEARANCE_SCHEDULE` 依 `Planned`／`Completed`／`Cancelled` 對齊日期並優先涵蓋明達館、機械系館、植物標本館。
+  - 跨表狀態一致性：排除 Admin 帳號與停權／維修／下架實體參與進行中交易；排除自借與自檢舉；`Cancelled` 時段無租借、`Closed` 時段僅含 `Returned`、`Open` 時段僅允許 `Ongoing`、`Unreturned` 時段與 `Overdue` 租借一對一對應；`REPORT` 有綁租借者皆為真實當事人且 `Created_At >= Start_At`，`Upheld` 檢舉對象均對應 `Deleted` 帳號。
+  - 序列同步：於 `ntu_p2p_bike_massive.sql` 尾端補上 `bike.bike_id`、`landmark.landmark_id`、`available_slot.slot_id`、`rental.rental_id` 之 `setval(pg_get_serial_sequence(...))` 同步語法。
+
