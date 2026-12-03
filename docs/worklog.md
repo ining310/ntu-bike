@@ -19,6 +19,10 @@
 - 歸還時間篩選改為雙把手範圍滑桿（07:00–22:00，半小時為單位），於膠囊開啟的底部面板操作。
 
 ## 2026-12-03
+- 新增 PostgreSQL 租借 schema、`borrow_slot` 交易、隔離的示範資料及兩連線搶車的驗證步驟。
+- 以 PostgreSQL 18 驗證兩個連線同時借用同一時段時，只有一筆進行中租借，另一個連線收到 `SLOT_IN_USE`。
+- 新增 Node HTTP API，支援登入、地圖查詢、解鎖、借還車、紀錄與評價。補上雙會話 HTTP 驗證步驟與前端 API 接入約定。
+- 新增車主開放時段 API，驗證營運時間、地標、校園範圍和停放照片，並在交易中處理重複上架及已到期時段。
 - 修改檔案：`data/data_generate.py`。
   - 學號格式：修正 `USER.User_id` 為台大學士班標準 9 碼（`B` + 2 碼入學年 `11`–`15` + 對應 `ntu_departments_only_bachelor.json` 的 3 碼系所代碼 + 3 碼流水號，分組系所首碼對應組別碼），全數去重並保留既有 4 位組員 Admin 帳號。
   - 約束與重現性：`REPORT.Report_Type` 由 `'Password Leak'` 修正為資料字典規定之 `'Password_Leak'`；加入 `random.seed(42)` 確保結果可重現。
