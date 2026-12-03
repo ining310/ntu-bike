@@ -4,6 +4,7 @@ import { ClipboardList } from 'lucide-react'
 import * as api from '../api'
 import { useAsync } from '../lib/useAsync'
 import { formatDateTime, formatDuration, hoursBetween } from '../lib/format'
+import { BikeArt } from '../components/BikeArt'
 import { EmptyState, ErrorState, Pill, Segmented, Skeleton } from '../components/ui'
 
 export default function RecordsPage() {
@@ -44,24 +45,27 @@ export default function RecordsPage() {
               const needRate = v.rental.status === 'Returned' && !mine
               return (
                 <li key={v.rental.rentalId}>
-                  <button onClick={() => nav(`/rental/${v.rental.rentalId}`)} className="block w-full rounded-card border border-line p-4 text-left hover:bg-soft/60">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <b className="block truncate text-[16px]">{api.bikeTitle(v.bike)}</b>
-                        <span className="text-[13px] text-muted">
-                          {as === 'borrower' ? `車主 ${v.owner.userName}` : `借車者 ${v.borrower.userName}`} · {v.landmark.landmarkName}
-                        </span>
-                      </div>
-                      <Pill tone={v.rental.status === 'Returned' ? 'good' : v.rental.status === 'Overdue' ? 'bad' : 'dark'}>
-                        {v.rental.status === 'Returned' ? '已歸還' : v.rental.status === 'Overdue' ? '逾期' : '借用中'}
-                      </Pill>
+                  <button onClick={() => nav(`/rental/${v.rental.rentalId}`)} className="flex w-full gap-3 rounded-card border border-line p-3 text-left hover:bg-soft/60">
+                    <div className="size-16 shrink-0 overflow-hidden rounded-[14px]">
+                      <BikeArt features={v.bike.features} />
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-[13px] text-muted">
-                      <span>
-                        {formatDateTime(v.rental.startAt)}
-                        {v.rental.actualReturnAt ? ` · ${formatDuration(hoursBetween(v.rental.startAt, v.rental.actualReturnAt))}` : ''}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <b className="block truncate text-[15px]">{api.bikeTitle(v.bike)}</b>
+                        <Pill tone={v.rental.status === 'Returned' ? 'good' : v.rental.status === 'Overdue' ? 'bad' : 'dark'}>
+                          {v.rental.status === 'Returned' ? '已歸還' : v.rental.status === 'Overdue' ? '逾期' : '借用中'}
+                        </Pill>
+                      </div>
+                      <span className="block truncate text-[13px] text-muted">
+                        {as === 'borrower' ? `車主 ${v.owner.userName}` : `借車者 ${v.borrower.userName}`} · {v.landmark.landmarkName}
                       </span>
-                      {needRate && <span className="font-semibold text-ink">待評價</span>}
+                      <div className="mt-0.5 flex items-center justify-between text-[12.5px] text-muted">
+                        <span>
+                          {formatDateTime(v.rental.startAt)}
+                          {v.rental.actualReturnAt ? ` · ${formatDuration(hoursBetween(v.rental.startAt, v.rental.actualReturnAt))}` : ''}
+                        </span>
+                        {needRate && <span className="font-semibold text-ink">待評價</span>}
+                      </div>
                     </div>
                   </button>
                 </li>

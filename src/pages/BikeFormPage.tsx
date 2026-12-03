@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
 import { FEATURE_PRESETS } from '../lib/config'
+import { BikeArt } from '../components/BikeArt'
 import { Button, Field, Input, PageHeader } from '../components/ui'
 
 export default function BikeFormPage() {
@@ -42,6 +43,15 @@ export default function BikeFormPage() {
     <div>
       <PageHeader title="新增單車" />
       <form onSubmit={submit} className="space-y-5 px-5 py-5">
+        <div className="flex items-center gap-3 rounded-2xl bg-soft p-2">
+          <div className="h-[62px] w-[84px] shrink-0 overflow-hidden rounded-xl">
+            <BikeArt features={features} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <b className="block truncate font-semibold">{features.length ? features.join('、') : '尚未選擇特徵'}</b>
+            <small className="text-[12.5px] text-muted">預覽（依顏色特徵自動產生）</small>
+          </div>
+        </div>
         <div>
           <p className="mb-1.5 text-sm font-semibold">車輛特徵</p>
           <p className="mb-2 text-xs text-muted">借車者將依特徵辨識車輛，可複選。</p>
