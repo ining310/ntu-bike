@@ -1,24 +1,36 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { LocateFixed, TriangleAlert, CalendarCheck } from 'lucide-react'
+import { Check, ChevronDown, Layers, MapPin, Minus, Plus, TriangleAlert } from 'lucide-react'
 import * as api from '../api'
+import type { BikeView } from '../types'
 import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
-import { usePosition } from '../lib/usePosition'
-import { CLOSE_HOUR, DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS, OPEN_HOUR } from '../lib/config'
-import { formatDate, todayAt } from '../lib/format'
+import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../lib/config'
+import { BikeArt } from '../components/BikeArt'
 import { MapView } from '../components/MapView'
-import { Button, ErrorState, Field, Input, PageHeader, PageSkeleton, PhotoPicker, Select } from '../components/ui'
+import { ParkingPicker, type PickedSpot } from '../components/ParkingPicker'
+import { Button, ErrorState, PageHeader, PageSkeleton, PhotoPicker, Pill } from '../components/ui'
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
-
-function defaultDeadline(dev: boolean): string {
-  const d = new Date(Date.now() + 2 * 3600000)
-  const limit = todayAt(`${CLOSE_HOUR}:00`)
-  if (!dev && d > limit) return `${CLOSE_HOUR}:00`
-  return hhmm(d)
+const CLOSE_MIN = 22 * 60
+const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+const nowMin = () => {
+  const d = new Date()
+  return d.getHours() * 60 + d.getMinutes()
 }
+const ceil30 = (m: number) => Math.ceil(m / 30) * 30
+const relative = (m: number) => {
+  const d = (m - nowMin()) / 60
+  if (d <= 0.25) return '現在'
+  const r = Math.round(d * 2) / 2
+  return `約 ${r} 小時後`
+}
+
+function bikeState(v: BikeView): { text: string; ok: boolean } {
+  if (v.bike.status === 'Maintenance') return { text: '維修中', ok: false }
+  if (v.activeSlot) return { text: v.activeRental ? '借用中' : '開放中', ok: false }
+  return { text: '可開放', ok: true }
+}
+const bikeLabel = (v: BikeView) => api.bikeTitle(v.bike)
 
 /** 新增開放時段（/bikes/:bikeId/open）或修改尚未被借用的時段（/slots/:slotId/edit） */
 export default function SlotFormPage() {
@@ -26,41 +38,53 @@ export default function SlotFormPage() {
   const editing = !!slotId
   const nav = useNavigate()
   const { toast, dev } = useApp()
-  const { pos, refresh } = usePosition()
   const landmarks = useAsync(() => api.listLandmarks(), [])
   const edit = useAsync(() => (editing ? api.getSlotForEdit(Number(slotId)) : Promise.resolve(null)), [slotId])
+  const bikes = useAsync(() => api.listMyBikes(), [])
 
+  const minM = dev ? 0 : Math.min(CLOSE_MIN, ceil30(nowMin() + 30))
+  const maxM = dev ? 23 * 60 + 30 : CLOSE_MIN
+  const clampM = (m: number) => Math.min(maxM, Math.max(minM, m))
+
+  const [pickedBike, setPickedBike] = useState<number | null>(bikeId ? Number(bikeId) : null)
   const [landmarkId, setLandmarkId] = useState(0)
-  const [time, setTime] = useState(() => defaultDeadline(dev))
+  const [minutes, setMinutes] = useState(() => clampM(ceil30(nowMin() + 120)))
   const [radius, setRadius] = useState(DEFAULT_RADIUS)
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null)
+  const [chosen, setChosen] = useState<PickedSpot | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [moved, setMoved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [moved, setMoved] = useState(false)
 
-  const bid = editing ? edit.data?.bike.bikeId : Number(bikeId)
   const alerts = useAsync(() => (landmarkId ? api.getClearanceAlerts(landmarkId) : Promise.resolve([])), [landmarkId])
 
   // 編輯時帶入既有資料
   useEffect(() => {
     const e = edit.data
     if (!e) return
+    const d = new Date(e.slot.returnDeadline)
     setLandmarkId(e.slot.landmarkId)
-    setTime(hhmm(new Date(e.slot.returnDeadline)))
+    setMinutes(d.getHours() * 60 + d.getMinutes())
     setRadius(e.slot.allowedRadius)
     setSpot({ lat: e.slot.initLat, lng: e.slot.initLng })
     setPhoto(e.slot.initPhoto)
     setMoved(true)
   }, [edit.data])
 
-  // 新增時預設選第一個地標
+  // 新增時預設選第一個地標與第一台可開放的單車
   useEffect(() => {
     if (!editing && landmarks.data?.length && !landmarkId) setLandmarkId(landmarks.data[0].landmarkId)
   }, [editing, landmarks.data, landmarkId])
+  useEffect(() => {
+    if (editing || !bikes.data) return
+    const ok = bikes.data.filter((v) => bikeState(v).ok)
+    if (pickedBike == null || !ok.some((v) => v.bike.bikeId === pickedBike)) setPickedBike(ok[0]?.bike.bikeId ?? null)
+  }, [editing, bikes.data, pickedBike])
 
   const landmark = landmarks.data?.find((l) => l.landmarkId === landmarkId)
-  // 選地標時，停放位置預設為地標中心；手動調整後不再跟隨
+  // 預設停放位置為地標中心；手動調整後不再跟隨
   useEffect(() => {
     if (landmark && !moved) setSpot({ lat: landmark.centerLat, lng: landmark.centerLng })
   }, [landmark, moved])
@@ -69,20 +93,26 @@ export default function SlotFormPage() {
 
   if (landmarks.error) return <ErrorState message={landmarks.error.message} onRetry={landmarks.reload} />
   if (edit.error) return <ErrorState message={edit.error.message} onRetry={edit.reload} />
-  if (!landmarks.data || (editing && !edit.data)) return <PageSkeleton rows={4} />
+  if (bikes.error) return <ErrorState message={bikes.error.message} onRetry={bikes.reload} />
+  if (!landmarks.data || !bikes.data || (editing && !edit.data)) return <PageSkeleton rows={4} />
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!spot) return
+  const myBikes = bikes.data
+  const bid = editing ? edit.data?.bike.bikeId : pickedBike
+  const picked = myBikes.find((v) => v.bike.bikeId === bid)
+  const alert = alerts.data?.[0]
+  const chips = [60, 120, 180].map((d) => ({ m: ceil30(nowMin() + d), label: `${d / 60} 小時` })).filter((c) => c.m >= minM && c.m <= maxM)
+  const ready = !!photo && !!spot && !!bid
+
+  async function submit() {
+    if (!spot || !bid) return
     setBusy(true)
     setErr('')
     const d = new Date()
-    const [h, m] = time.split(':').map(Number)
-    d.setHours(h, m, 0, 0)
+    d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
     const input = { landmarkId, returnDeadline: d.toISOString(), initLat: spot.lat, initLng: spot.lng, initPhoto: photo, allowedRadius: radius }
     try {
       if (editing) await api.updateSlot(Number(slotId), input)
-      else await api.createSlot({ ...input, bikeId: Number(bikeId) })
+      else await api.createSlot({ ...input, bikeId: bid })
       toast(editing ? '已更新開放時段' : '已開放借用', 'good')
       nav(`/bikes/${bid}`, { replace: true })
     } catch (e) {
@@ -92,59 +122,176 @@ export default function SlotFormPage() {
     }
   }
 
-  const alert = alerts.data?.[0]
+  const single = editing || myBikes.length === 1
 
   return (
     <div className="pb-[calc(96px+env(safe-area-inset-bottom))]">
-      <PageHeader title={editing ? '修改開放時段' : '開放借用'} sub={`營運時間 ${pad(OPEN_HOUR)}:00–${CLOSE_HOUR}:00，限當日歸還`} />
-      <form id="slot-form" onSubmit={submit} className="fade-in space-y-2 px-5 py-5">
-        <Field label="停放地標">
-          <Select id="landmark" value={landmarkId} onChange={(e) => { setLandmarkId(Number(e.target.value)); setMoved(false) }}>
+      <PageHeader title={editing ? '修改開放時段' : '開放借用'} sub="限當日歸還 · 營運時間 07:00–22:00" />
+      <div className="fade-in px-4 py-3.5">
+        {/* 單車：只有一台就直接顯示；多台可選 */}
+        <p className="mb-2 text-sm font-semibold">{single ? '開放的單車' : '選擇要開放的單車'}</p>
+        {single ? (
+          picked ? (
+            <div className="flex items-center gap-3 rounded-2xl bg-soft p-2">
+              <div className="h-[62px] w-[84px] shrink-0 overflow-hidden rounded-xl">
+                <BikeArt features={picked.bike.features} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <b className="block truncate font-semibold">{bikeLabel(picked)}</b>
+                <small className="block truncate text-[12.5px] text-muted">{picked.bike.features.join('、')}</small>
+              </div>
+              <Pill tone="good">{editing ? '開放中' : '可開放'}</Pill>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-soft p-4 text-sm text-muted">目前沒有可開放的單車，請先到「我的單車」新增，或等待目前時段結束。</div>
+          )
+        ) : (
+          <div role="radiogroup" aria-label="選擇要開放的單車" className="no-scrollbar -mx-0.5 flex gap-2.5 overflow-x-auto px-0.5 pb-1.5">
+            {myBikes.map((v) => {
+              const st = bikeState(v)
+              const on = pickedBike === v.bike.bikeId
+              return (
+                <button
+                  key={v.bike.bikeId}
+                  role="radio"
+                  aria-checked={on}
+                  aria-disabled={!st.ok}
+                  disabled={!st.ok}
+                  onClick={() => setPickedBike(v.bike.bikeId)}
+                  className={`w-[136px] shrink-0 overflow-hidden rounded-2xl border-[1.5px] bg-white text-left ${on ? 'border-ink shadow-[0_0_0_1px_var(--color-ink)]' : 'border-line'} ${st.ok ? '' : 'cursor-not-allowed opacity-50'}`}
+                >
+                  <div className="h-[76px]">
+                    <BikeArt features={v.bike.features} />
+                  </div>
+                  <div className="px-2.5 pb-2 pt-1.5">
+                    <b className="block truncate text-[13.5px] font-semibold">{bikeLabel(v)}</b>
+                    <small className="block text-[11.5px] text-muted">{st.text}</small>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {/* 停放位置 */}
+        <p className="mb-2 mt-4 text-sm font-semibold">停放位置</p>
+        <div className="relative h-[150px] overflow-hidden rounded-[18px]">
+          <MapView className="size-full" interactive={false} markers={markers} circle={spot ? { ...spot, radius } : null} center={spot ?? undefined} zoom={18} />
+          <button onClick={() => setPicking(true)} className="absolute right-2.5 top-2.5 z-[500] flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[13px] font-semibold text-white shadow-float">
+            <Layers size={15} strokeWidth={2} />
+            調整位置
+          </button>
+          {chosen && (
+            <span className="absolute bottom-2.5 left-2.5 z-[500] flex h-[30px] items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-semibold shadow-float">
+              <Check size={14} strokeWidth={2.4} />
+              預估 {chosen.prob}% 在 {fmt(chosen.hour * 60)} 前後被借
+            </span>
+          )}
+        </div>
+        <label className="relative mt-2.5 flex h-[46px] items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-[15px] font-semibold">
+          <MapPin size={20} />
+          <span className="flex-1 truncate">{landmark?.landmarkName ?? '—'}</span>
+          <span className="text-xs font-medium text-muted">停放地標</span>
+          <ChevronDown size={18} />
+          <select
+            aria-label="停放地標"
+            value={landmarkId}
+            onChange={(e) => {
+              setLandmarkId(Number(e.target.value))
+              setMoved(false)
+              setChosen(null)
+            }}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          >
             {landmarks.data.map((l) => (
               <option key={l.landmarkId} value={l.landmarkId}>
                 {l.landmarkName}
               </option>
             ))}
-          </Select>
-        </Field>
-
-        {/* 淨空提醒：固定一個位置，內容隨選擇變化 */}
-        <div className={`flex min-h-[60px] items-start gap-3 rounded-card p-4 text-sm ${alert ? 'bg-warn-bg text-warn' : 'bg-soft text-muted'}`}>
-          {alert ? <TriangleAlert size={20} className="mt-0.5 shrink-0" /> : <CalendarCheck size={20} className="mt-0.5 shrink-0" />}
-          <span>{alert ? `${formatDate(alert.schedule.scheduledDate)} ${alert.schedule.startTime}–${alert.schedule.endTime} 有淨空排程，請避開或提前收車。` : '此地標近期無淨空排程'}</span>
+          </select>
+        </label>
+        {/* 淨空提醒：固定一格，內容隨地標變化 */}
+        <div className={`flex min-h-8 items-center gap-2 px-1 pt-1 text-[12.5px] ${alert ? 'font-medium text-warn' : 'text-muted'}`}>
+          {alert ? <TriangleAlert size={16} className="shrink-0" /> : <Check size={16} className="shrink-0" />}
+          <span>{alert ? `${alert.schedule.scheduledDate.slice(5).replace('-', '/')} ${alert.schedule.startTime}–${alert.schedule.endTime} 有淨空排程，請避開或提前收車。` : '此地標近期無淨空排程'}</span>
         </div>
 
-        <div className="pt-3">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-sm font-semibold">停放位置</span>
-            <button type="button" onClick={() => { refresh(); setSpot({ lat: pos.lat, lng: pos.lng }); setMoved(true) }} className="flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-4">
-              <LocateFixed size={16} />
-              使用目前定位
-            </button>
+        {/* 最晚歸還時間 */}
+        <div className="mt-2.5 rounded-2xl bg-soft px-3.5 py-3">
+          <div className="flex items-center justify-between gap-2.5">
+            <div>
+              <p className="text-xs text-muted">最晚歸還時間{maxM !== CLOSE_MIN ? `（最晚 ${fmt(maxM)}）` : ''}</p>
+              <p className="text-[28px] font-semibold leading-[1.15] tabular-nums">
+                {fmt(minutes)}
+                <small className="ml-1.5 text-[12.5px] font-normal text-muted">{minutes >= CLOSE_MIN && !dev ? '營運結束前' : relative(minutes)}</small>
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button aria-label="提早 30 分鐘" disabled={minutes <= minM} onClick={() => setMinutes(clampM(minutes - 30))} className="grid size-10 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
+                <Minus size={18} strokeWidth={2} />
+              </button>
+              <button aria-label="延後 30 分鐘" disabled={minutes >= maxM} onClick={() => setMinutes(clampM(minutes + 30))} className="grid size-10 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
+                <Plus size={18} strokeWidth={2} />
+              </button>
+            </div>
           </div>
-          <MapView className="h-56 w-full overflow-hidden rounded-card" markers={markers} circle={spot ? { ...spot, radius } : null} center={spot ?? undefined} zoom={18} onMapClick={(lat, lng) => { setSpot({ lat, lng }); setMoved(true) }} />
-          <p className="mt-1 min-h-5 text-xs text-muted">點選地圖調整位置，圓圈為容許還車範圍。</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[...chips, { m: CLOSE_MIN, label: '22:00' }].filter((c, i, a) => a.findIndex((x) => x.m === c.m) === i && c.m >= minM && c.m <= maxM).map((c) => (
+              <button key={c.m} onClick={() => setMinutes(c.m)} aria-pressed={minutes === c.m} className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13px] ${minutes === c.m ? 'bg-accent font-semibold text-white' : 'bg-white font-medium'}`}>
+                {minutes === c.m && <Check size={14} strokeWidth={2.4} />}
+                {c.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <Field label={`容許還車半徑：${radius} 公尺`} hint={`借車者需在停放點 ${MIN_RADIUS}–${MAX_RADIUS} 公尺範圍內還車。`}>
-          <input id="radius" type="range" min={MIN_RADIUS} max={MAX_RADIUS} step={10} value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="h-11 w-full" />
-        </Field>
-
-        <Field label="最晚歸還時間" hint={`須為今天，最晚 ${CLOSE_HOUR}:00。`}>
-          <Input id="deadline" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
-        </Field>
-
-        <div className="pb-2">
-          <p className="mb-1.5 text-sm font-semibold">停放實景照片</p>
-          <PhotoPicker value={photo} onChange={setPhoto} hint="請拍到單車與周圍環境特徵（地標、招牌等），便於借車者尋車。" />
+        {/* 容許還車範圍 */}
+        <div className="mt-2.5 rounded-2xl bg-soft px-3.5 py-3">
+          <div className="flex items-center justify-between">
+            <b className="text-sm font-semibold">容許還車範圍</b>
+            <b className="text-lg font-semibold tabular-nums">{radius} 公尺</b>
+          </div>
+          <input type="range" min={MIN_RADIUS} max={MAX_RADIUS} step={10} value={radius} onChange={(e) => setRadius(Number(e.target.value))} aria-label="容許還車半徑" className="mt-1 h-8 w-full" style={{ accentColor: 'var(--color-accent)' }} />
+          <p className="text-xs text-muted">借車者需在停放點 {MIN_RADIUS}–{MAX_RADIUS} 公尺內還車。</p>
         </div>
-        {err && <p role="alert" className="text-sm font-medium text-bad">{err}</p>}
-      </form>
-      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[480px] border-t border-line bg-white px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
-        <Button type="submit" form="slot-form" block loading={busy} disabled={!photo || !spot}>
+
+        <div className="mt-2.5">
+          <PhotoPicker compact value={photo} onChange={setPhoto} label="停放實景照片" hint="拍到單車與周圍特徵，必填" />
+        </div>
+        {err && (
+          <p role="alert" className="mt-2 text-sm font-medium text-bad">
+            {err}
+          </p>
+        )}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] items-center gap-3 border-t border-line bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+        <div className="min-w-0 flex-1">
+          <b className="block text-base font-semibold leading-tight">{fmt(minutes)} 前歸還</b>
+          <small className="block truncate text-[12.5px] text-muted">
+            半徑 {radius} 公尺{photo ? '' : ' · 尚缺照片'}
+          </small>
+        </div>
+        <Button loading={busy} disabled={!ready} onClick={submit} className="min-w-[128px]">
           {editing ? '儲存變更' : '開放借用'}
         </Button>
       </div>
+
+      {picking && (
+        <ParkingPicker
+          initial={spot}
+          bikeLabel={picked ? bikeLabel(picked) : '單車'}
+          landmarkName={landmark?.landmarkName ?? ''}
+          defaultHour={Math.max(7, (nowMin() + 60) / 60)}
+          onClose={() => setPicking(false)}
+          onConfirm={(s) => {
+            setSpot({ lat: s.lat, lng: s.lng })
+            setChosen(s)
+            setMoved(true)
+            setPicking(false)
+          }}
+        />
+      )}
     </div>
   )
 }

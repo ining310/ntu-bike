@@ -23,6 +23,13 @@
 - 以 PostgreSQL 18 驗證兩個連線同時借用同一時段時，只有一筆進行中租借，另一個連線收到 `SLOT_IN_USE`。
 - 新增 Node HTTP API，支援登入、地圖查詢、解鎖、借還車、紀錄與評價。補上雙會話 HTTP 驗證步驟與前端 API 接入約定。
 - 新增車主開放時段 API，驗證營運時間、地標、校園範圍和停放照片，並在交易中處理重複上架及已到期時段。
+- 開 `feat/ui-redesign`，依互動原型改版介面；先更新 `docs/screens_and_navigation.md`（底部面板版地圖、開放借用、調整位置、單車圖）。
+- 地圖（探索）：底部面板三段高度，面板內為分段切換（全部、共享車、YouBike）、排序、列表；收起時顯示「最快取車」或選取項目摘要。搜尋改為全螢幕（最近搜尋、附近地標），篩選收進浮動按鈕。底部導覽加文字標籤，「地圖」改名「探索」。
+- 單車圖：新增 `BikeArt`（SVG，依顏色特徵換色），列表與開放借用改用它取代照片佔位。
+- Mock API：新增 `listRecentSearches`／`addRecentSearch`／`clearRecentSearches`（借車搜尋紀錄）、`getParkingDemand`／`getParkingScore`（依時段計算 14 公尺格狀需求與前三名）。
+- 開放借用：單車選擇（單台顯示、多台可選，不能開放者變淡並寫原因）、地圖預覽、地標選單與淨空提醒、歸還時間（± 30 分鐘與快選）、還車範圍、照片；新增「調整位置」全螢幕步驟（離散熱力格、07:00–22:00 時間滑桿、前三名與預估被借機率）。移除不再使用的 `SlotCard`。
+- 其餘頁面對齊新版：我的單車卡片改用 `BikeArt` 縮圖，未開放的單車直接有「開放借用」按鈕；紀錄卡片加單車縮圖；新增單車加即時預覽。車輛詳情、評價、榮譽榜、登入、註冊、借用中、還車、帳號、檢舉與後台原本已符合設計稿，未再改動。
+- 介面調整：我的單車頁「開放借用」改為未開放單車卡片內的外框按鈕（本頁無實心按鈕），新增單車改為清單末的虛線卡片，縮圖加內距與圓角；地圖「最快取車」卡片副標分兩行，避免「換車中等」斷行；地圖版權標示改貼在底部面板上緣（`--sheet-h`）；開放借用的歸還時間標題在預設營運結束時不再重複寫「最晚 22:00」。
 - 修改檔案：`data/data_generate.py`。
   - 學號格式：修正 `USER.User_id` 為台大學士班標準 9 碼（`B` + 2 碼入學年 `11`–`15` + 對應 `ntu_departments_only_bachelor.json` 的 3 碼系所代碼 + 3 碼流水號，分組系所首碼對應組別碼），全數去重並保留既有 4 位組員 Admin 帳號。
   - 約束與重現性：`REPORT.Report_Type` 由 `'Password Leak'` 修正為資料字典規定之 `'Password_Leak'`；加入 `random.seed(42)` 確保結果可重現。
@@ -39,4 +46,3 @@
   - 時區與時間軸：所有時間戳記統一加上 `+08:00`；`AVAILABLE_SLOT` 嚴格落在台北時間同日 `07:00–22:00` 且同車歷史與進行中時段不重疊；`RENTAL` 依所屬時段區間接力產生且同槽、同借車者均不重疊；`CLEARANCE_SCHEDULE` 依 `Planned`／`Completed`／`Cancelled` 對齊日期並優先涵蓋明達館、機械系館、植物標本館。
   - 跨表狀態一致性：排除 Admin 帳號與停權／維修／下架實體參與進行中交易；排除自借與自檢舉；`Cancelled` 時段無租借、`Closed` 時段僅含 `Returned`、`Open` 時段僅允許 `Ongoing`、`Unreturned` 時段與 `Overdue` 租借一對一對應；`REPORT` 有綁租借者皆為真實當事人且 `Created_At >= Start_At`，`Upheld` 檢舉對象均對應 `Deleted` 帳號。
   - 序列同步：於 `ntu_p2p_bike_massive.sql` 尾端補上 `bike.bike_id`、`landmark.landmark_id`、`available_slot.slot_id`、`rental.rental_id` 之 `setval(pg_get_serial_sequence(...))` 同步語法。
-
