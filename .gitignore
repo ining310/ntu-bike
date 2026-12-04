@@ -22,3 +22,4 @@ ntu_p2p_bike_massive.sql
 data/ntu_p2p_bike_csv_data/
 data/*.csv
 !data/stations_ntu_2026-10-26.csv
+data/generated/

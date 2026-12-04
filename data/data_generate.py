@@ -1,659 +1,310 @@
-import random
-import math
-from datetime import datetime, timedelta
+"""產生 P2P 單車互助平台的測試資料集（12 張表）。
+
+執行：python3 data/data_generate.py（任何目錄皆可，需 pandas；Python 3.8 以上）
+輸出：data/generated/*.csv（供 backend/dev/load-dataset.mjs 載入）、
+      data/ntu_p2p_bike_csv_data.zip、data/ntu_p2p_bike_massive.sql
+
+資料一致性（與後端 schema 的約束對齊）：
+- 每台車任一時刻最多一個進行中時段；本腳本只產生已結束的歷史（Closed、Cancelled），
+  「現在進行中」的時段與租借由載入器依載入當下時間建立。
+- 租借只發生在所屬時段的開放區間內，同一時段的租借依序接力、不重疊；
+  同一借車者的租借彼此不重疊，且不借自己的單車。
+- 地標取自 data/ntu_landmarks.json 的 Active 項目；淨空排程優先涵蓋計畫書提及的明達館、機械工程館、植物標本館。
+- 歸還座標落在時段的容許半徑內；評價只出現在已歸還的租借。
+- 檢舉的雙方是對應租借的車主與借車者。
+- YBIKE_HISTORY 取自真實的 TDX 每分鐘快照（data/ybike_history_ntu_2026-10-20.jsonl.gz）。
+"""
 import csv
-import os
-import zipfile
+import gzip
 import json
-import string
-import pandas as pd
+import math
+import os
+import random
+import zipfile
+from datetime import datetime, timedelta
 
-def generate_massive_data():
-    random.seed(42)
 
-    print("讀取系所設定檔 (ntu_departments_only_bachelor.json)...")
-    try:
-        with open('ntu_departments_only_bachelor.json', 'r', encoding='utf-8') as f:
-            NTU_DEPTS = json.load(f)
-    except FileNotFoundError:
-        print("錯誤: 找不到 ntu_departments_only_bachelor.json檔案。請確保它與此腳本在同一個目錄。")
-        return
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, 'generated')
 
-    # 讀取 YouBike 站點資料
-    print("讀取 YouBike 站點資料 (stations_ntu_2026-10-26.csv)...")
-    try:
-        df_stations = pd.read_csv("stations_ntu_2026-10-26.csv")
-    except FileNotFoundError:
-        print("錯誤: 找不到 stations_ntu_2026-10-26.csv 檔案。請確保它與此腳本在同一個目錄。")
-        return
+SURNAMES = list('陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧')
+GIVEN = ['宇軒', '怡君', '柏翰', '雅婷', '承恩', '佳穎', '冠廷', '品妤', '子豪', '詩涵', '彥廷', '欣怡', '偉哲', '思妤',
+         '家豪', '宜庭', '哲宇', '郁婷', '士傑', '孟潔', '俊宏', '怡臻', '昱廷', '佩珊', '志偉', '雨萱', '柏宇', '芷瑄',
+         '建宏', '靜怡', '冠宇', '婉婷', '宗翰', '心怡', '睿哲', '采潔', '明哲', '書瑜', '浩然', '安妮']
+DEMO_OWNERS = ['B12901001', 'B12902002', 'B11901003', 'B12102008', 'B11902009']  # 各有 2 台可用的車
+FEATURES = ['黑色', '有菜籃', '無變速', '紅色貼紙', '手機架', '坐墊破損']
+COMMENTS_BORROWER = ['車況良好，謝謝', '鎖密碼正確，順利取車', '位置與照片相符', '還車流程順暢', '推薦', '剎車有點鬆']
+COMMENTS_OWNER = ['準時歸還，謝謝', '停放整齊', '使用愛惜', '溝通順暢', '歸還位置正確']
 
-    # 檢查並清理站點資料 (過濾掉空值或格式不正確的經緯度)
-    df_stations = df_stations.dropna(subset=['StationID', 'StationNameZh_tw', 'BikesCapacity', 'PositionLat', 'PositionLon'])
-    df_stations['StationID'] = df_stations['StationID'].astype(str)
+# 校園範圍（對齊前端 src/lib/config.ts CAMPUS_BOUNDS）
+LAT_MIN, LAT_MAX = 25.0105, 25.0245
+LNG_MIN, LNG_MAX = 121.5325, 121.5475
 
-    # 建立可用站點清單 (Sno 作為主鍵)
-    valid_station_snos = df_stations['StationID'].tolist()
-    NUM_YBIKE_STATIONS = len(valid_station_snos)
 
-    if NUM_YBIKE_STATIONS == 0:
-        print("錯誤: stations_ntu_2026-10-26.csv 中沒有有效的站點資料。")
-        return
+def haversine_m(lat1, lng1, lat2, lng2):
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
 
-    # 讀取校內地標資料
-    print("讀取校內地標設定檔 (ntu_landmarks.json)...")
-    try:
-        with open('ntu_landmarks.json', 'r', encoding='utf-8') as f:
-            landmark_data = json.load(f)
-    except FileNotFoundError:
-        print("錯誤: 找不到 ntu_landmarks.json 檔案。請確保它與此腳本在同一個目錄。")
-        return
 
-    if not landmark_data:
-        print("錯誤: ntu_landmarks.json 中沒有有效的地標資料。")
-        return
+def point_within(rng, center_lat, center_lng, max_radius_m):
+    safe = max(0.0, max_radius_m - 0.5)
+    for _ in range(50):
+        dist = math.sqrt(rng.random()) * safe
+        angle = rng.uniform(0, 2 * math.pi)
+        lat = round(center_lat + dist * math.cos(angle) / 110770.0, 6)
+        lng = round(center_lng + dist * math.sin(angle) / (111320.0 * math.cos(math.radians(center_lat))), 6)
+        if LAT_MIN <= lat <= LAT_MAX and LNG_MIN <= lng <= LNG_MAX and haversine_m(center_lat, center_lng, lat, lng) <= max_radius_m:
+            return lat, lng
+    return round(center_lat, 6), round(center_lng, 6)
 
-    landmark_by_id = {lm["Landmark_id"]: lm for lm in landmark_data}
-    landmark_ids = list(landmark_by_id.keys())
-    active_landmark_ids = [lm["Landmark_id"] for lm in landmark_data if lm.get("Status") == "Active"]
 
-    # 資料規模設定
-    NUM_USERS = 1000
-    NUM_BIKES = 500
-    NUM_LANDMARKS = len(landmark_data)
-    NUM_SLOTS = 5000
-    NUM_RENTALS = 10000
-    NUM_HISTORY = 2000
+def fmt(dt):
+    return dt.strftime('%Y-%m-%d %H:%M:%S')
 
-    # 台大校本部經緯度範圍（對齊前端 src/lib/config.ts CAMPUS_BOUNDS）
-    LAT_MIN, LAT_MAX = 25.0105, 25.0245
-    LNG_MIN, LNG_MAX = 121.5325, 121.5475
 
-    def fmt_ts(dt):
-        # 統一輸出台北時區 (+08:00) 以對齊 PostgreSQL timestamptz 與 Asia/Taipei 營運時間檢查
-        return dt.strftime('%Y-%m-%d %H:%M:%S+08:00')
+def student_id(rng, dept_id):
+    year = str(rng.randint(11, 15))
+    suffix = dept_id[3] if len(dept_id) >= 4 else '0'
+    seq = f"{rng.randint(1, 400):03d}" if suffix == '0' else f"{suffix}{rng.randint(1, 99):02d}"
+    return 'B' + year + dept_id[:3] + seq
 
-    def haversine_m(lat1, lng1, lat2, lng2):
-        r = 6371000.0
-        p1, p2 = math.radians(lat1), math.radians(lat2)
-        dp = math.radians(lat2 - lat1)
-        dl = math.radians(lng2 - lng1)
-        a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-        return 2 * r * math.asin(math.sqrt(a))
 
-    def get_coord_within_radius(center_lat, center_lng, max_radius_m):
-        # 在指定中心點 max_radius_m 公尺內均勻隨機取點，並確保落在台大校本部範圍內且不因四捨五入超出半徑
-        safe_radius = max(0.0, max_radius_m - 0.5)
-        for _ in range(50):
-            dist_m = math.sqrt(random.random()) * safe_radius
-            angle = random.uniform(0, 2 * math.pi)
-            dlat = (dist_m * math.cos(angle)) / 110770.0
-            dlng = (dist_m * math.sin(angle)) / (111320.0 * math.cos(math.radians(center_lat)))
-            lat = round(center_lat + dlat, 6)
-            lng = round(center_lng + dlng, 6)
-            if (
-                LAT_MIN <= lat <= LAT_MAX
-                and LNG_MIN <= lng <= LNG_MAX
-                and haversine_m(center_lat, center_lng, lat, lng) <= max_radius_m
-            ):
-                return lat, lng
-        return round(center_lat, 6), round(center_lng, 6)
+def read_json(name):
+    with open(os.path.join(HERE, name), 'r', encoding='utf-8') as f:
+        return json.load(f)
 
-    def generate_ntu_studentid(dept_id):
-        prefix = 'B'
-        year = str(random.randint(11, 15))
-        dept_pre = dept_id[:3]
-        dept_suf = dept_id[3] if len(dept_id) >= 4 else '0'
 
-        if dept_suf == '0':
-            seq = f"{random.randint(1, 400):03d}"
-        else:
-            seq = f"{dept_suf}{random.randint(1, 99):02d}"
-        return prefix + year + dept_pre + seq
+def generate():
+    rng = random.Random(42)
+    depts = read_json('ntu_departments_only_bachelor.json')
+    landmarks = read_json('ntu_landmarks.json')
+    with open(os.path.join(HERE, 'stations_ntu_2026-10-26.csv'), 'r', encoding='utf-8-sig', newline='') as f:
+        stations = [r for r in csv.DictReader(f)
+                    if all(r.get(k) for k in ('StationID', 'StationNameZh_tw', 'BikesCapacity', 'PositionLat', 'PositionLon'))]
+    lm_by_id = {lm['Landmark_id']: lm for lm in landmarks}
+    lm_ids = [lm['Landmark_id'] for lm in landmarks if lm.get('Status') == 'Active']
+    clearance_names = {'明達館', '機械工程館', '植物標本館'}  # 計畫書提及的淨空地點
+    clearance_first = [lm['Landmark_id'] for lm in landmarks if lm['Landmark_Name'] in clearance_names and lm.get('Status') == 'Active']
 
-    def gen_hash():
-        # 隨機產生 8 碼的字串作為密碼雜湊
-        return "hash_" + ''.join(random.choices(string.ascii_letters + string.digits, k=8))
-
-    def has_overlap(intervals, start_dt, end_dt):
-        for s, e in intervals:
-            if start_dt < e and end_dt > s:
-                return True
-        return False
-
-    print("開始生成 15,000+ 筆測試資料...")
-    # 基準時間軸（台北時間）：歷史資料 2026-11-04 至 2026-12-03，系統當前時間設為 2026-12-04 15:00+08:00
-    base_time = datetime(2026, 11, 4, 0, 0, 0)
-    now_time = datetime(2026, 12, 4, 15, 0, 0)
-    today_date = now_time.replace(hour=0, minute=0, second=0, microsecond=0)
-    history_days = (today_date - base_time).days  # 30 天
+    NUM_USERS, NUM_BIKES, NUM_SLOTS, NUM_RENTALS, NUM_REPORTS = 1000, 500, 5000, 10000, 50
+    history_start = datetime(2026, 11, 1)
+    history_days = 33  # 11/01 – 12/03；12/04 起的資料由載入器依當下時間建立
 
     # 1. DEPARTMENT
-    dept_cols = ["Dept_id", "Dept_Name"]
-    dept_data = [{"Dept_id": k, "Dept_Name": v} for k, v in NTU_DEPTS.items()]
-    dept_ids = list(NTU_DEPTS.keys())
+    dept_data = [{'Dept_id': k, 'Dept_Name': v} for k, v in depts.items()]
+    dept_ids = list(depts)
 
-    # 2. app_user (對齊後端 PostgreSQL Schema，避免 USER 保留字)
-    user_cols = ["User_id", "User_Name", "Password_Hash", "Role", "Dept_id", "Status"]
-    user_data = [
-        {"User_id": "B11611044", "User_Name": "黃亮諭", "Password_Hash": gen_hash(), "Role": "Admin", "Dept_id": "6110", "Status": "Active"},
-        {"User_id": "B10A01244", "User_Name": "高婧窈", "Password_Hash": gen_hash(), "Role": "Admin", "Dept_id": "A012", "Status": "Active"},
-        {"User_id": "B11303006", "User_Name": "黃昱祺", "Password_Hash": gen_hash(), "Role": "Admin", "Dept_id": "3030", "Status": "Active"},
-        {"User_id": "B11901131", "User_Name": "蔡伊甯", "Password_Hash": gen_hash(), "Role": "Admin", "Dept_id": "9010", "Status": "Active"}
+    # 2. USER：組員 Admin、展示帳號、一般使用者
+    pw = 'demo-password'  # 載入器會以 scrypt 雜湊後寫入，此欄僅為佔位
+    users = [
+        ('B11611044', '黃亮諭', 'Admin', '6110'), ('B10A01244', '高婧窈', 'Admin', 'A012'),
+        ('B11303006', '黃昱祺', 'Admin', '3030'), ('B11901131', '蔡伊甯', 'Admin', '9010'),
+        ('admin01', '業務經營者', 'Admin', '9020'),
+        ('B12901001', '王小明', 'User', '9020'), ('B12902002', '林雅婷', 'User', '5020'),
+        ('B11901003', '陳柏宇', 'User', '9010'), ('B11501007', '吳冠廷', 'User', '5010'),
+        ('B12102008', '劉宇軒', 'User', '1020'), ('B11902009', '蔡佩珊', 'User', '9020'),
     ]
-    user_ids = {u["User_id"] for u in user_data}
-
-    count = 0
-    while count < NUM_USERS:
-        chosen_dept = random.choice(dept_ids)
-        uid = generate_ntu_studentid(chosen_dept)
-        if uid not in user_ids:
-            user_ids.add(uid)
-            count += 1
-            # 使用者帳號狀態隨機：95% Active, 5% Deleted
-            user_status = random.choices(['Active', 'Deleted'], weights=[95, 5])[0]
-            user_data.append({
-                "User_id": uid,
-                "User_Name": f"User_{count}",
-                "Password_Hash": gen_hash(),
-                "Role": "User",
-                "Dept_id": chosen_dept,
-                "Status": user_status
-            })
-
-    # 僅一般使用者參與借還車與檢舉，避免 Admin 帳號混入交易紀錄
-    normal_user_ids = [u["User_id"] for u in user_data if u["Role"] == "User"]
-    active_user_ids = [u["User_id"] for u in user_data if u["Role"] == "User" and u["Status"] == "Active"]
-    deleted_user_ids = [u["User_id"] for u in user_data if u["Role"] == "User" and u["Status"] == "Deleted"]
-    user_by_id = {u["User_id"]: u for u in user_data}
+    user_data = [{'User_id': u, 'User_Name': n, 'Password_Hash': pw, 'Role': r, 'Dept_id': d, 'Status': 'Active'} for u, n, r, d in users]
+    taken = {u[0] for u in users}
+    demo_ids = {u[0] for u in users}
+    while len(user_data) < len(users) + NUM_USERS:
+        dept = rng.choice(dept_ids)
+        uid = student_id(rng, dept)
+        if uid in taken:
+            continue
+        taken.add(uid)
+        user_data.append({'User_id': uid, 'User_Name': rng.choice(SURNAMES) + rng.choice(GIVEN), 'Password_Hash': pw, 'Role': 'User',
+                          'Dept_id': dept, 'Status': rng.choices(['Active', 'Deleted'], weights=[96, 4])[0]})
+    active_users = [u['User_id'] for u in user_data if u['Role'] == 'User' and u['Status'] == 'Active']
+    owners_pool = [u for u in active_users if u not in ('B11501007',)]
 
     # 3. BIKE & BIKE_FEATURE
-    bike_cols = ["Bike_id", "Owner_id", "Lock_Password_Hash", "Lock_Password_Updated_At", "Status"]
-    bike_feat_cols = ["Bike_id", "Feature"]
-    bike_data = []
-    bike_feat_data = []
+    bike_data, feat_data = [], []
     for i in range(1, NUM_BIKES + 1):
-        owner_id = random.choice(normal_user_ids)
-        if user_by_id[owner_id]["Status"] == "Deleted":
-            # 停權車主的車輛不應維持 Available
-            bike_status = "Removed"
-        else:
-            # 單車狀態隨機：85% Available, 10% Maintenance, 5% Removed
-            bike_status = random.choices(['Available', 'Maintenance', 'Removed'], weights=[85, 10, 5])[0]
+        owner = DEMO_OWNERS[(i - 1) // 2] if i <= 2 * len(DEMO_OWNERS) else rng.choice(owners_pool)
         bike_data.append({
-            "Bike_id": i,
-            "Owner_id": owner_id,
-            "Lock_Password_Hash": gen_hash(),
-            "Lock_Password_Updated_At": fmt_ts(base_time - timedelta(days=random.randint(1, 90), hours=random.randint(0, 23))),
-            "Status": bike_status
+            'Bike_id': i, 'Owner_id': owner, 'Lock_Password_Hash': f"{rng.randint(1000, 999999)}",  # 載入器視為明文大鎖密碼，轉為雜湊與加密後寫入
+            'Lock_Password_Updated_At': fmt(history_start - timedelta(days=rng.randint(1, 100))),
+            'Status': 'Available' if i <= 2 * len(DEMO_OWNERS) else rng.choices(['Available', 'Maintenance', 'Removed'], weights=[85, 10, 5])[0],
         })
-        for feat in random.sample(['黑色', '有菜籃', '無變速', '紅色貼紙', '手機架', '坐墊破損'], random.randint(1, 3)):
-            bike_feat_data.append({"Bike_id": i, "Feature": feat})
+        for feat in rng.sample(FEATURES, rng.randint(1, 3)):
+            feat_data.append({'Bike_id': i, 'Feature': feat})
+    owner_of = {b['Bike_id']: b['Owner_id'] for b in bike_data}
 
-    bike_by_id = {b["Bike_id"]: b for b in bike_data}
-    available_bike_ids = [
-        b["Bike_id"] for b in bike_data
-        if b["Status"] == "Available" and user_by_id[b["Owner_id"]]["Status"] == "Active"
-    ]
+    # 4. LANDMARK（真實台大校本部地標）
+    landmark_data = landmarks
 
-    # 4. LANDMARK (由 ntu_landmarks.json 匯入真實台大校本部地標)
-    landmark_cols = ["Landmark_id", "Landmark_Name", "Center_Lat", "Center_Lng", "Status"]
-
-    # 5. CLEARANCE_SCHEDULE (依狀態對齊過去／未來日期，且確保 Start_Time < End_Time)
-    clearance_cols = ["Schedule_id", "Landmark_id", "Scheduled_Date", "Start_Time", "End_Time", "Status"]
+    # 5. CLEARANCE_SCHEDULE：以載入當下為基準，位置為地標之一；日期由載入器平移，這裡先放相對日期
     clearance_data = []
-    # 優先包含企劃書提及之淨空地點（明達館、機械工程館、植物標本館）
-    preferred_clearance_lms = [
-        lm["Landmark_id"] for lm in landmark_data
-        if lm["Landmark_Name"] in {"明達館", "機械工程館", "植物標本館"}
-    ]
-    clearance_plan = [
-        ("Planned", today_date + timedelta(days=3), "08:00:00", "12:00:00"),
-        ("Planned", today_date + timedelta(days=6), "08:00:00", "12:00:00"),
-        ("Planned", today_date + timedelta(days=10), "13:00:00", "17:00:00"),
-        ("Completed", today_date - timedelta(days=12), "08:00:00", "12:00:00"),
-        ("Cancelled", today_date + timedelta(days=2), "09:00:00", "12:00:00"),
-    ]
-    for i, (cs_status, sched_dt, st_time, ed_time) in enumerate(clearance_plan, start=1):
-        lm_id = preferred_clearance_lms[i - 1] if i <= len(preferred_clearance_lms) else random.choice(active_landmark_ids)
-        clearance_data.append({
-            "Schedule_id": i,
-            "Landmark_id": lm_id,
-            "Scheduled_Date": sched_dt.strftime('%Y-%m-%d'),
-            "Start_Time": st_time,
-            "End_Time": ed_time,
-            "Status": cs_status
-        })
+    plan = [('Planned', 1), ('Planned', 2), ('Planned', 6), ('Completed', -3), ('Cancelled', 4)]
+    for i, (status, offset) in enumerate(plan, 1):
+        landmark_id = clearance_first[i - 1] if i <= len(clearance_first) else rng.choice(lm_ids)
+        clearance_data.append({'Schedule_id': i, 'Landmark_id': landmark_id, 'Scheduled_Date': offset,
+                               'Start_Time': '08:00:00', 'End_Time': '12:00:00', 'Status': status})
 
-    # 6. AVAILABLE_SLOT
-    # 規則：
-    # - Open_At / Return_Deadline 皆為台北時間同日 07:00–22:00，且 Return_Deadline > Open_At
-    # - 同一台車在歷史與進行中時段均不重疊，且最多僅一筆 Open 或 Unreturned
-    # - 僅 Available 車輛（且車主為 Active）可有 Open / Unreturned 時段
-    slot_cols = ["Slot_id", "Bike_id", "Landmark_id", "Open_At", "Return_Deadline", "Init_Lat", "Init_Lng", "Init_Photo", "Allowed_Radius", "Status"]
+    # 6. AVAILABLE_SLOT（歷史，已結束）：同一台車同一天的時段不重疊
     slot_data = []
-    slot_meta = {}  # slot_id -> dict(open_dt, deadline_dt, bike_id, owner_id, init_lat, init_lng, allowed_radius, status)
-    bike_slot_intervals = {b["Bike_id"]: [] for b in bike_data}
-    active_bikes_for_slots = set()
-
-    def add_slot(slot_id, bike_id, lm_id, open_dt, deadline_dt, slot_status):
-        lm_info = landmark_by_id[lm_id]
-        allowed_radius = random.randrange(10, 501, 10)
-        lat, lng = get_coord_within_radius(lm_info["Center_Lat"], lm_info["Center_Lng"], max_radius_m=50)
-        bike_slot_intervals[bike_id].append((open_dt, deadline_dt))
-        slot_data.append({
-            "Slot_id": slot_id,
-            "Bike_id": bike_id,
-            "Landmark_id": lm_id,
-            "Open_At": fmt_ts(open_dt),
-            "Return_Deadline": fmt_ts(deadline_dt),
-            "Init_Lat": lat,
-            "Init_Lng": lng,
-            "Init_Photo": f"init_{slot_id}.jpg",
-            "Allowed_Radius": allowed_radius,
-            "Status": slot_status
-        })
-        slot_meta[slot_id] = {
-            "slot_id": slot_id,
-            "bike_id": bike_id,
-            "owner_id": bike_by_id[bike_id]["Owner_id"],
-            "open_dt": open_dt,
-            "deadline_dt": deadline_dt,
-            "init_lat": lat,
-            "init_lng": lng,
-            "allowed_radius": allowed_radius,
-            "status": slot_status,
-        }
-
-    next_slot_id = 1
-
-    # 6a. 產生當日進行中時段：約 150 筆 Open、約 40 筆 Unreturned（每台可用車最多 1 筆）
-    sampled_active_bikes = random.sample(available_bike_ids, min(190, len(available_bike_ids)))
-    open_slot_bikes = sampled_active_bikes[:150]
-    unreturned_slot_bikes = sampled_active_bikes[150:]
-
-    for bike_id in open_slot_bikes:
-        active_bikes_for_slots.add(bike_id)
-        open_hour = random.randint(7, 13)
-        open_min = random.choice([0, 15, 30, 45])
-        open_dt = today_date + timedelta(hours=open_hour, minutes=open_min)
-        deadline_hour = random.randint(16, 22)
-        deadline_min = 0 if deadline_hour == 22 else random.choice([0, 15, 30, 45])
-        deadline_dt = today_date + timedelta(hours=deadline_hour, minutes=deadline_min)
-        add_slot(next_slot_id, bike_id, random.choice(active_landmark_ids), open_dt, deadline_dt, "Open")
-        next_slot_id += 1
-
-    for bike_id in unreturned_slot_bikes:
-        active_bikes_for_slots.add(bike_id)
-        # 逾期未還時段：設在當天稍早（已過 now_time=15:00）或昨日
-        if random.random() < 0.6:
-            open_dt = today_date + timedelta(hours=random.randint(7, 10), minutes=random.choice([0, 15, 30]))
-            deadline_dt = open_dt + timedelta(hours=random.randint(2, 4))
-            if deadline_dt >= now_time:
-                deadline_dt = now_time - timedelta(minutes=random.choice([30, 60, 90]))
-        else:
-            yest = today_date - timedelta(days=1)
-            open_dt = yest + timedelta(hours=random.randint(8, 16), minutes=random.choice([0, 15, 30]))
-            deadline_dt = min(open_dt + timedelta(hours=random.randint(2, 5)), yest + timedelta(hours=22))
-        add_slot(next_slot_id, bike_id, random.choice(active_landmark_ids), open_dt, deadline_dt, "Unreturned")
-        next_slot_id += 1
-
-    # 6b. 產生歷史時段（Closed / Cancelled），確保同車無時間重疊且嚴格落在同日 07:00–22:00
-    while next_slot_id <= NUM_SLOTS:
-        bike_id = random.randint(1, NUM_BIKES)
-        day_offset = random.randint(0, history_days - 1)
-        slot_day = base_time + timedelta(days=day_offset)
-        open_hour = random.randint(7, 17)
-        open_min = random.choice([0, 10, 20, 30, 40, 50])
-        open_dt = slot_day + timedelta(hours=open_hour, minutes=open_min)
-        dur_hours = random.randint(3, 6)
-        day_close = slot_day + timedelta(hours=22)
-        deadline_dt = min(open_dt + timedelta(hours=dur_hours), day_close)
-        if deadline_dt <= open_dt + timedelta(minutes=60):
+    busy = {}  # (bike, date) -> [(start, end)]
+    sid = 0
+    attempts = 0
+    while sid < NUM_SLOTS and attempts < NUM_SLOTS * 20:
+        attempts += 1
+        bike = rng.randint(1, NUM_BIKES)
+        day = history_start + timedelta(days=rng.randrange(history_days))
+        start_h = rng.randint(7, 17)
+        open_at = day + timedelta(hours=start_h, minutes=rng.choice([0, 15, 30, 45]))
+        deadline = min(open_at + timedelta(hours=rng.randint(2, 4)), day + timedelta(hours=22))
+        if deadline - open_at < timedelta(hours=1):
             continue
-        if has_overlap(bike_slot_intervals[bike_id], open_dt, deadline_dt):
+        if any(open_at < e and s < deadline for s, e in busy.get((bike, day), [])):
             continue
-        slot_status = random.choices(["Closed", "Cancelled"], weights=[88, 12])[0]
-        add_slot(next_slot_id, bike_id, random.choice(active_landmark_ids), open_dt, deadline_dt, slot_status)
-        next_slot_id += 1
+        busy.setdefault((bike, day), []).append((open_at, deadline))
+        sid += 1
+        lm = rng.choice(lm_ids)
+        lat, lng = point_within(rng, lm_by_id[lm]['Center_Lat'], lm_by_id[lm]['Center_Lng'], 50)
+        slot_data.append({'Slot_id': sid, 'Bike_id': bike, 'Landmark_id': lm, 'Open_At': fmt(open_at), 'Return_Deadline': fmt(deadline),
+                          'Init_Lat': lat, 'Init_Lng': lng, 'Init_Photo': f'init_{sid}.jpg', 'Allowed_Radius': rng.randrange(10, 501, 10),
+                          'Status': 'Closed', '_open': open_at, '_deadline': deadline})
 
-    # 7. RENTAL & RATING
-    # 規則：
-    # - 控管 active_slots_for_rentals（同槽最多 1 筆 Ongoing/Overdue）
-    # - 控管 active_borrowers（同借車者最多 1 筆 Ongoing/Overdue，對齊 rental_one_active_per_borrower）
-    # - Cancelled 時段不產生任何租借；Closed 時段僅有 Returned 租借
-    # - Open 時段僅允許先前的 Returned 接力與最多 1 筆 Ongoing 租借
-    # - Unreturned 時段必定對應 1 筆 Overdue 租借
-    # - 同一時段內各筆租借依序接力不重疊，且皆落在 [Open_At, Return_Deadline] 內
-    # - 排除自借（Borrower_id != Owner_id）與同一借車者重疊租借
-    rental_cols = ["Rental_id", "Borrower_id", "Slot_id", "Start_At", "Actual_Return_At", "Return_Lat", "Return_Lng", "Return_Photo", "Status"]
-    rating_cols = ["Rental_id", "Rater_Role", "Score", "Comment", "Rated_At"]
-    rental_data = []
-    rating_data = []
-    rental_meta = {}  # rental_id -> dict(borrower_id, owner_id, start_dt, return_dt, status)
-
-    active_slots_for_rentals = set()
-    active_borrowers = set()
-    borrower_intervals = {uid: [] for uid in normal_user_ids}
-
-    def pick_borrower(owner_id, start_dt, end_dt, active_only=False):
-        pool = active_user_ids if active_only else normal_user_ids
-        for _ in range(40):
-            uid = random.choice(pool)
-            if uid == owner_id:
-                continue
-            if active_only and uid in active_borrowers:
-                continue
-            if not has_overlap(borrower_intervals[uid], start_dt, end_dt):
-                return uid
-        # 若隨機碰撞過多則線性掃描保底
-        for uid in pool:
-            if uid == owner_id:
-                continue
-            if active_only and uid in active_borrowers:
-                continue
-            if not has_overlap(borrower_intervals[uid], start_dt, end_dt):
-                return uid
-        return None
-
-    next_rental_id = 1
-
-    def record_rental(slot_info, borrower_id, start_dt, ret_dt, rental_status):
-        nonlocal next_rental_id
-        rid = next_rental_id
-        next_rental_id += 1
-
-        if rental_status == "Returned":
-            ret_at_str = fmt_ts(ret_dt)
-            lat, lng = get_coord_within_radius(slot_info["init_lat"], slot_info["init_lng"], slot_info["allowed_radius"])
-            photo = f"ret_{rid}.jpg"
-            borrower_intervals[borrower_id].append((start_dt, ret_dt))
-        else:
-            ret_at_str = None
-            lat = None
-            lng = None
-            photo = None
-            active_slots_for_rentals.add(slot_info["slot_id"])
-            active_borrowers.add(borrower_id)
-            borrower_intervals[borrower_id].append((start_dt, now_time + timedelta(hours=12)))
-
-        rental_data.append({
-            "Rental_id": rid,
-            "Borrower_id": borrower_id,
-            "Slot_id": slot_info["slot_id"],
-            "Start_At": fmt_ts(start_dt),
-            "Actual_Return_At": ret_at_str,
-            "Return_Lat": lat,
-            "Return_Lng": lng,
-            "Return_Photo": photo,
-            "Status": rental_status
-        })
-        rental_meta[rid] = {
-            "rental_id": rid,
-            "borrower_id": borrower_id,
-            "owner_id": slot_info["owner_id"],
-            "start_dt": start_dt,
-            "return_dt": ret_dt,
-            "status": rental_status,
-        }
-
-        # 評價資料 (僅針對已歸還的租借產生評價，確保 Rated_At > Actual_Return_At)
-        if rental_status == "Returned":
-            rated_at = ret_dt + timedelta(minutes=random.randint(5, 45))
-            rating_data.append({
-                "Rental_id": rid,
-                "Rater_Role": "Borrower",
-                "Score": random.randint(2, 5),
-                "Comment": random.choice(["Great!", "Good", "Normal", "Nice bike"]),
-                "Rated_At": fmt_ts(rated_at)
-            })
-            if random.random() > 0.3:
-                rated_at_owner = rated_at + timedelta(minutes=random.randint(15, 90))
-                rating_data.append({
-                    "Rental_id": rid,
-                    "Rater_Role": "Owner",
-                    "Score": random.randint(3, 5),
-                    "Comment": random.choice(["Thanks!", "Good borrower", "Returned on time"]),
-                    "Rated_At": fmt_ts(rated_at_owner)
-                })
-
-    # 7a. 為每一筆 Unreturned 時段建立 1 筆對應的 Overdue 租借（可含前置 Returned 接力）
-    unreturned_slots = [m for m in slot_meta.values() if m["status"] == "Unreturned"]
-    for s_info in unreturned_slots:
-        cursor = s_info["open_dt"] + timedelta(minutes=random.randint(5, 20))
-        # 若時段足夠長，50% 機率先有一棒正常還車
-        if (s_info["deadline_dt"] - cursor) >= timedelta(minutes=90) and random.random() < 0.5:
-            leg_end = cursor + timedelta(minutes=random.randint(25, 50))
-            b_prev = pick_borrower(s_info["owner_id"], cursor, leg_end, active_only=False)
-            if b_prev:
-                record_rental(s_info, b_prev, cursor, leg_end, "Returned")
-                cursor = leg_end + timedelta(minutes=random.randint(5, 15))
-        # 最後一棒為逾期未還 (Overdue)
-        if cursor >= s_info["deadline_dt"]:
-            cursor = s_info["open_dt"] + timedelta(minutes=5)
-        b_over = pick_borrower(s_info["owner_id"], cursor, now_time + timedelta(hours=12), active_only=True)
-        if b_over:
-            record_rental(s_info, b_over, cursor, None, "Overdue")
-
-    # 7b. 為 Open 時段建立部分歷史接力（於 now_time 前歸還）及約 60 筆進行中 (Ongoing) 租借
-    open_slots = [m for m in slot_meta.values() if m["status"] == "Open"]
-    ongoing_target_ids = {s["slot_id"] for s in random.sample(open_slots, min(60, len(open_slots)))}
-    for s_info in open_slots:
-        cursor = s_info["open_dt"] + timedelta(minutes=random.randint(5, 25))
-        # 最多 1 筆已於 now_time 前還車的前置接力
-        if (now_time - cursor) >= timedelta(minutes=90) and random.random() < 0.5:
-            leg_end = cursor + timedelta(minutes=random.randint(25, 50))
-            if leg_end < now_time - timedelta(minutes=20):
-                b_prev = pick_borrower(s_info["owner_id"], cursor, leg_end, active_only=False)
-                if b_prev:
-                    record_rental(s_info, b_prev, cursor, leg_end, "Returned")
-                    cursor = leg_end + timedelta(minutes=random.randint(5, 15))
-        if s_info["slot_id"] in ongoing_target_ids and cursor < now_time - timedelta(minutes=5):
-            b_on = pick_borrower(s_info["owner_id"], cursor, now_time + timedelta(hours=12), active_only=True)
-            if b_on:
-                record_rental(s_info, b_on, cursor, None, "Ongoing")
-
-    # 7c. 將剩餘租借筆數以接力方式分配至歷史 Closed 時段，補足至 NUM_RENTALS
-    closed_slots = [m for m in slot_meta.values() if m["status"] == "Closed"]
-    slot_cursors = {s["slot_id"]: s["open_dt"] + timedelta(minutes=random.randint(3, 15)) for s in closed_slots}
-    # 第一輪先給每個 Closed 時段平均 2 筆接力，再補足至 NUM_RENTALS
-    candidate_slots = list(closed_slots)
-    random.shuffle(candidate_slots)
-
-    def try_add_closed_leg(s_info):
-        sid = s_info["slot_id"]
-        cursor = slot_cursors[sid]
-        remaining_min = int((s_info["deadline_dt"] - cursor).total_seconds() // 60)
-        if remaining_min < 20:
-            return False
-        dur_min = random.randint(15, min(75, remaining_min))
-        ret_dt = cursor + timedelta(minutes=dur_min)
-        borrower = pick_borrower(s_info["owner_id"], cursor, ret_dt, active_only=False)
-        if not borrower:
-            return False
-        record_rental(s_info, borrower, cursor, ret_dt, "Returned")
-        slot_cursors[sid] = ret_dt + timedelta(minutes=random.randint(5, 15))
-        return True
-
-    # 先每輪輪詢 Closed 時段產生接力租借，直到達到 NUM_RENTALS
-    while next_rental_id <= NUM_RENTALS:
-        progressed = False
-        random.shuffle(candidate_slots)
-        for s_info in candidate_slots:
-            if next_rental_id > NUM_RENTALS:
+    # 7. RENTAL & RATING：依序接力填入已結束時段；取消的時段沒有租借
+    rentals, ratings = [], []
+    borrower_busy = {}  # user -> [(start, end)]
+    cancelled = set(rng.sample(range(len(slot_data)), int(len(slot_data) * 0.12)))
+    for idx in cancelled:
+        slot_data[idx]['Status'] = 'Cancelled'
+    order = [i for i in range(len(slot_data)) if i not in cancelled]
+    rng.shuffle(order)
+    rid = 0
+    cursors = {}
+    for _pass in range(6):
+        before = rid
+        for idx in order:
+            if rid >= NUM_RENTALS:
                 break
-            if try_add_closed_leg(s_info):
-                progressed = True
-        if not progressed:
+            s = slot_data[idx]
+            cursor = cursors.get(idx) or s['_open'] + timedelta(minutes=rng.randint(2, 20))
+            for _ in range(rng.randint(1, 3)):
+                if rid >= NUM_RENTALS:
+                    break
+                duration = timedelta(minutes=rng.randint(10, 60))
+                if cursor + duration > s['_deadline']:
+                    break
+                borrower = None
+                for _ in range(30):
+                    cand = rng.choice(active_users)
+                    if cand == owner_of[s['Bike_id']] or (cand == 'B11501007' and rng.random() < 0.3):
+                        continue
+                    if any(cursor < e and st < cursor + duration for st, e in borrower_busy.get(cand, [])):
+                        continue
+                    borrower = cand
+                    break
+                if borrower is None:
+                    break
+                borrower_busy.setdefault(borrower, []).append((cursor, cursor + duration))
+                rid += 1
+                ret_at = cursor + duration
+                lat, lng = point_within(rng, s['Init_Lat'], s['Init_Lng'], s['Allowed_Radius'])
+                rentals.append({'Rental_id': rid, 'Borrower_id': borrower, 'Slot_id': s['Slot_id'], 'Start_At': fmt(cursor),
+                                'Actual_Return_At': fmt(ret_at), 'Return_Lat': lat, 'Return_Lng': lng, 'Return_Photo': f'ret_{rid}.jpg',
+                                'Status': 'Returned'})
+                # 借車者評車主（多數給好評）、車主評借車者（B11501007 偏低，作為信用不足的展示）
+                if rng.random() < 0.92:
+                    ratings.append({'Rental_id': rid, 'Rater_Role': 'Borrower', 'Score': rng.choices([2, 3, 4, 5], weights=[3, 8, 35, 54])[0],
+                                    'Comment': rng.choice(COMMENTS_BORROWER), 'Rated_At': fmt(ret_at + timedelta(minutes=rng.randint(3, 60)))})
+                if rng.random() < 0.75:
+                    low = borrower == 'B11501007'
+                    score = rng.choice([2, 3]) if low else rng.choices([3, 4, 5], weights=[8, 40, 52])[0]
+                    ratings.append({'Rental_id': rid, 'Rater_Role': 'Owner', 'Score': score,
+                                    'Comment': '多次逾時，請留意' if low else rng.choice(COMMENTS_OWNER),
+                                    'Rated_At': fmt(ret_at + timedelta(minutes=rng.randint(30, 240)))})
+                cursor = ret_at + timedelta(minutes=rng.randint(3, 25))
+            cursors[idx] = cursor
+        if rid >= NUM_RENTALS or rid == before:
             break
+    # 沒有任何租借的已結束時段維持 Closed（開放過但無人借用）
+    slot_cols = ['Slot_id', 'Bike_id', 'Landmark_id', 'Open_At', 'Return_Deadline', 'Init_Lat', 'Init_Lng', 'Init_Photo', 'Allowed_Radius', 'Status']
 
-    # 8. REPORT
-    # 規則：
-    # - Reporter_id != Target_id，且皆為一般使用者
-    # - 綁定 Rental_id 時，檢舉人與被檢舉人為該筆租借的當事人，且 Created_At >= Start_At
-    # - 保留約 20% Rental_id IS NULL 的非特定租借檢舉
-    # - Status = 'Upheld' 的 Target_id 一律對應 USER.Status = 'Deleted'（連動停權）
-    report_cols = ["Report_id", "Reporter_id", "Target_id", "Rental_id", "Report_Type", "Evidence_Photo", "Status", "Created_At", "Resolved_At"]
+    # 8. REPORT：針對真實租借的雙方（車主或借車者檢舉對方），另有少數與租借無關
+    slot_by_id = {s['Slot_id']: s for s in slot_data}
     report_data = []
-    deleted_user_set = set(deleted_user_ids)
-    rentals_with_deleted_party = [
-        rm for rm in rental_meta.values()
-        if rm["status"] == "Returned"
-        and rm["start_dt"] <= now_time - timedelta(days=4)
-        and (rm["borrower_id"] in deleted_user_set or rm["owner_id"] in deleted_user_set)
-    ]
-    rentals_historical = [
-        rm for rm in rental_meta.values()
-        if rm["status"] == "Returned" and rm["start_dt"] <= now_time - timedelta(days=4)
-    ]
-
-    for i in range(1, 51):
-        rep_status = random.choices(["Pending", "Upheld", "Rejected"], weights=[40, 30, 30])[0]
-        use_rental = (random.random() < 0.8)
-
-        if rep_status == "Upheld":
-            # 檢舉成立：被檢舉者必為 Deleted 帳號
-            if use_rental and rentals_with_deleted_party:
-                rm = random.choice(rentals_with_deleted_party)
-                if rm["borrower_id"] in deleted_user_set:
-                    target_id, reporter_id = rm["borrower_id"], rm["owner_id"]
-                else:
-                    target_id, reporter_id = rm["owner_id"], rm["borrower_id"]
-                rental_id = rm["rental_id"]
-                created_at = rm["start_dt"] + timedelta(hours=random.randint(2, 36))
-            else:
-                target_id = random.choice(deleted_user_ids)
-                reporter_id = random.choice([u for u in active_user_ids if u != target_id])
-                rental_id = None
-                created_at = base_time + timedelta(days=random.randint(1, history_days - 5), hours=random.randint(9, 20))
+    for i in range(1, NUM_REPORTS + 1):
+        created = history_start + timedelta(days=rng.randrange(history_days), hours=rng.randint(8, 21))
+        status = rng.choices(['Pending', 'Upheld', 'Rejected'], weights=[40, 30, 30])[0]
+        if rng.random() < 0.85:
+            r = rng.choice(rentals)
+            owner = owner_of[slot_by_id[r['Slot_id']]['Bike_id']]
+            reporter, target = (r['Borrower_id'], owner) if rng.random() < 0.5 else (owner, r['Borrower_id'])
+            rental_id = r['Rental_id']
+            created = max(created, datetime.strptime(r['Actual_Return_At'], '%Y-%m-%d %H:%M:%S') + timedelta(hours=1))
         else:
-            if use_rental and rentals_historical:
-                rm = random.choice(rentals_historical)
-                if random.random() < 0.5:
-                    reporter_id, target_id = rm["owner_id"], rm["borrower_id"]
-                else:
-                    reporter_id, target_id = rm["borrower_id"], rm["owner_id"]
-                rental_id = rm["rental_id"]
-                created_at = rm["start_dt"] + timedelta(hours=random.randint(2, 36))
-            else:
-                reporter_id, target_id = random.sample(normal_user_ids, 2)
-                rental_id = None
-                created_at = base_time + timedelta(days=random.randint(1, history_days - 5), hours=random.randint(9, 20))
-
-        if created_at > now_time - timedelta(hours=2):
-            created_at = now_time - timedelta(hours=random.randint(3, 24))
-
-        if rep_status != "Pending":
-            resolved_dt = min(created_at + timedelta(days=random.randint(1, 3)), now_time - timedelta(minutes=10))
-            if resolved_dt <= created_at:
-                resolved_dt = created_at + timedelta(hours=1)
-            resolved_at = fmt_ts(resolved_dt)
-        else:
-            resolved_at = None
-
+            reporter, target = rng.sample(active_users, 2)
+            rental_id = None
         report_data.append({
-            "Report_id": i,
-            "Reporter_id": reporter_id,
-            "Target_id": target_id,
-            "Rental_id": rental_id,
-            "Report_Type": random.choice(['Abandoned', 'Vandalism', 'Password_Leak', 'Other']),
-            "Evidence_Photo": f"ev_{i}.jpg",
-            "Status": rep_status,
-            "Created_At": fmt_ts(created_at),
-            "Resolved_At": resolved_at
+            'Report_id': i, 'Reporter_id': reporter, 'Target_id': target, 'Rental_id': rental_id,
+            'Report_Type': rng.choice(['Abandoned', 'Vandalism', 'Password_Leak', 'Other']), 'Evidence_Photo': f'ev_{i}.jpg',
+            'Status': status, 'Created_At': fmt(created),
+            'Resolved_At': None if status == 'Pending' else fmt(created + timedelta(days=rng.randint(1, 5))),
         })
 
-    # 9. YBIKE_STATION & YBIKE_HISTORY (從 stations_ntu_2026-10-26.csv 匯入資料)
-    station_cols = ["Sno", "Sna", "Capacity", "Latitude", "Longitude"]
-    history_cols = ["Sno", "Update_Time", "Available_Rent_Bikes", "Available_Return_Bikes"]
-    station_data = []
-
-    # 處理 YBIKE_STATION 資料
-    for index, row in df_stations.iterrows():
-        station_data.append({
-            "Sno": row['StationID'],
-            "Sna": row['StationNameZh_tw'],
-            "Capacity": int(row['BikesCapacity']),
-            "Latitude": row['PositionLat'],
-            "Longitude": row['PositionLon']
-        })
-
-    # 處理 YBIKE_HISTORY 資料
+    # 9. YBIKE_STATION & YBIKE_HISTORY（真實資料）
+    station_data = [{'Sno': str(r['StationID']), 'Sna': r['StationNameZh_tw'], 'Capacity': int(float(r['BikesCapacity'])),
+                     'Latitude': float(r['PositionLat']), 'Longitude': float(r['PositionLon'])} for r in stations]
     history_data = []
-    for i in range(NUM_HISTORY):
-        up_time = base_time + timedelta(minutes=i * 10)
+    hist_path = os.path.join(HERE, 'ybike_history_ntu_2026-10-20.jsonl.gz')
+    if os.path.exists(hist_path):
+        with gzip.open(hist_path, 'rt', encoding='utf-8') as f:
+            for line in f:
+                h = json.loads(line)
+                history_data.append({'Sno': h['sno'], 'Update_Time': h['t'], 'Available_Rent_Bikes': h['rent'], 'Available_Return_Bikes': h['ret']})
+    else:
+        print('提醒：找不到 ybike_history_ntu_2026-10-20.jsonl.gz，YBIKE_HISTORY 為空')
 
-        # 隨機挑選一個真實存在的 Sno
-        sno = random.choice(valid_station_snos)
-
-        # 找到該站點的 Capacity，用來限制產生的剩餘車輛數
-        capacity = df_stations.loc[df_stations['StationID'] == sno, 'BikesCapacity'].values[0]
-
-        avail_rent = random.randint(0, capacity)
-        avail_return = capacity - avail_rent
-
-        history_data.append({
-            "Sno": sno,
-            "Update_Time": fmt_ts(up_time),
-            "Available_Rent_Bikes": avail_rent,
-            "Available_Return_Bikes": avail_return
-        })
-
-    # ==========================================
-    # 匯出資料為 CSV 並打包成 ZIP
-    # ==========================================
     datasets = {
-        "DEPARTMENT": (dept_cols, dept_data), "app_user": (user_cols, user_data), "BIKE": (bike_cols, bike_data),
-        "BIKE_FEATURE": (bike_feat_cols, bike_feat_data), "LANDMARK": (landmark_cols, landmark_data),
-        "CLEARANCE_SCHEDULE": (clearance_cols, clearance_data), "AVAILABLE_SLOT": (slot_cols, slot_data),
-        "RENTAL": (rental_cols, rental_data), "RATING": (rating_cols, rating_data), "REPORT": (report_cols, report_data),
-        "YBIKE_STATION": (station_cols, station_data), "YBIKE_HISTORY": (history_cols, history_data)
+        'DEPARTMENT': (['Dept_id', 'Dept_Name'], dept_data),
+        'USER': (['User_id', 'User_Name', 'Password_Hash', 'Role', 'Dept_id', 'Status'], user_data),
+        'BIKE': (['Bike_id', 'Owner_id', 'Lock_Password_Hash', 'Lock_Password_Updated_At', 'Status'], bike_data),
+        'BIKE_FEATURE': (['Bike_id', 'Feature'], feat_data),
+        'LANDMARK': (['Landmark_id', 'Landmark_Name', 'Center_Lat', 'Center_Lng', 'Status'], landmark_data),
+        'CLEARANCE_SCHEDULE': (['Schedule_id', 'Landmark_id', 'Scheduled_Date', 'Start_Time', 'End_Time', 'Status'], clearance_data),
+        'AVAILABLE_SLOT': (slot_cols, slot_data),
+        'RENTAL': (['Rental_id', 'Borrower_id', 'Slot_id', 'Start_At', 'Actual_Return_At', 'Return_Lat', 'Return_Lng', 'Return_Photo', 'Status'], rentals),
+        'RATING': (['Rental_id', 'Rater_Role', 'Score', 'Comment', 'Rated_At'], ratings),
+        'REPORT': (['Report_id', 'Reporter_id', 'Target_id', 'Rental_id', 'Report_Type', 'Evidence_Photo', 'Status', 'Created_At', 'Resolved_At'], report_data),
+        'YBIKE_STATION': (['Sno', 'Sna', 'Capacity', 'Latitude', 'Longitude'], station_data),
+        'YBIKE_HISTORY': (['Sno', 'Update_Time', 'Available_Rent_Bikes', 'Available_Return_Bikes'], history_data),
     }
 
-    zip_filename = "ntu_p2p_bike_csv_data.zip"
-    with zipfile.ZipFile(zip_filename, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for table_name, (cols, rows) in datasets.items():
-            csv_filename = f"{table_name}.csv"
-            with open(csv_filename, 'w', newline='', encoding='utf-8-sig') as f:
-                writer = csv.DictWriter(f, fieldnames=cols)
-                writer.writeheader()
-                writer.writerows(rows)
-            zf.write(csv_filename)
-            os.remove(csv_filename)
-    print(f"✅ 已生成 CSV 壓縮檔: {zip_filename}")
+    os.makedirs(OUT_DIR, exist_ok=True)
+    zip_path = os.path.join(HERE, 'ntu_p2p_bike_csv_data.zip')
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for name, (cols, rows) in datasets.items():
+            path = os.path.join(OUT_DIR, f'{name}.csv')
+            with open(path, 'w', newline='', encoding='utf-8-sig') as f:
+                w = csv.DictWriter(f, fieldnames=cols, extrasaction='ignore')
+                w.writeheader()
+                w.writerows(rows)
+            zf.write(path, f'{name}.csv')
+            print(f'{name:20s}{len(rows):>9,d}')
 
-    # ==========================================
-    # 匯出資料為 SQL
-    # ==========================================
-    def format_sql_val(val):
-        if val is None: return "NULL"
-        if isinstance(val, (int, float)): return str(val)
+    def sql_val(v):
+        if v is None:
+            return 'NULL'
+        if isinstance(v, (int, float)):
+            return str(v)
+        return "'" + str(v).replace("'", "''") + "'"
 
-        # 處理字串中的單引號，避免 SQL injection 語法錯誤 (例如 'YouBike2.0_Foo's_Bar')
-        val_str = str(val).replace("'", "''")
-        return f"'{val_str}'"
+    with open(os.path.join(HERE, 'ntu_p2p_bike_massive.sql'), 'w', encoding='utf-8') as f:
+        f.write('-- 示意用 INSERT；實際載入請用 backend/dev/load-dataset.mjs（會轉換為後端 schema）。\n\n')
+        for name, (cols, rows) in datasets.items():
+            table = '"USER"' if name == 'USER' else name
+            for i in range(0, len(rows), 1000):
+                f.write(f"INSERT INTO {table} ({', '.join(cols)}) VALUES\n")
+                f.write(',\n'.join('(' + ', '.join(sql_val(r.get(c)) for c in cols) + ')' for r in rows[i:i + 1000]) + ';\n')
+    print(f'已輸出：{OUT_DIR}、{zip_path}')
 
-    sql_filename = 'ntu_p2p_bike_massive.sql'
-    with open(sql_filename, 'w', encoding='utf-8') as f:
-        f.write("-- 建立表結構 (請搭配後端 PostgreSQL migration DDL 使用).\n\n")
-        def write_sql_batch(table_name, columns, data_list, batch_size=1000):
-            if not data_list: return
-            for i in range(0, len(data_list), batch_size):
-                batch = data_list[i:i+batch_size]
-                f.write(f"INSERT INTO {table_name} ({', '.join(columns)}) VALUES \n")
-                values_str = [f"({', '.join(format_sql_val(row[col]) for col in columns)})" for row in batch]
-                f.write(",\n".join(values_str) + ";\n")
-
-        for table_name, (cols, rows) in datasets.items():
-            write_sql_batch(table_name, cols, rows)
-
-        # 同步 PostgreSQL GENERATED BY DEFAULT AS IDENTITY 主鍵序列
-        f.write("\n-- 同步 PostgreSQL IDENTITY 主鍵序列\n")
-        f.write("SELECT setval(pg_get_serial_sequence('bike', 'bike_id'), COALESCE((SELECT MAX(bike_id) FROM bike), 1), true);\n")
-        f.write("SELECT setval(pg_get_serial_sequence('landmark', 'landmark_id'), COALESCE((SELECT MAX(landmark_id) FROM landmark), 1), true);\n")
-        f.write("SELECT setval(pg_get_serial_sequence('available_slot', 'slot_id'), COALESCE((SELECT MAX(slot_id) FROM available_slot), 1), true);\n")
-        f.write("SELECT setval(pg_get_serial_sequence('rental', 'rental_id'), COALESCE((SELECT MAX(rental_id) FROM rental), 1), true);\n")
-
-    print(f"✅ 已生成 SQL 檔案: {sql_filename}")
 
 if __name__ == '__main__':
-    generate_massive_data()
+    generate()
