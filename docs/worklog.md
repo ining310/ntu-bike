@@ -1,6 +1,7 @@
 # 工作紀錄
 
 ## 2026-11-21
+### ining310
 - 建立專案 `CLAUDE.md`、風格預覽（主色比較，選定石墨）。
 - 開 `feat/frontend-v1`，建置前端第一版：Vite + React + TypeScript + Tailwind v4、React Router。
 - 資料層：`src/api/` 以 localStorage 實作 mock（型別依計畫書資料字典），含接力借用、信用門檻、還車定位驗證、開放時段規則、檢舉停權等業務規則；回傳值一律複製，行為等同真實 API。
@@ -11,6 +12,7 @@
 - 修正：CARTO 底圖需要 API key，改用 OpenStreetMap 圖磚；mock 回傳改為複製，避免畫面持有的資料被即時改動。
 
 ## 2026-12-02
+### ining310
 - 地圖：「共享車」「YouBike」改為可獨立開關的圖層（預設皆顯示、至少保留一種），兩者混排於同一地圖、輪播與列表；篩選膠囊依啟用圖層出現。
 - 訪客唯讀：未登入可瀏覽地圖、車輛詳情、評價、榮譽榜；寫入或個人頁（借用、我的單車、紀錄、帳號、還車、檢舉）需登入，登入後回到原頁。訪客的借用按鈕顯示「登入以借用」，底部導覽以「登入」取代個人分頁。
 - API：`listOpenSlots`、`getSlotView`、`listReviews`、`getLeaderboard` 不再要求登入；`getActiveRental` 訪客回傳 null。`/youbike` 改導向地圖。
@@ -18,11 +20,18 @@
 - 移除獨立的 YouBike 頁（`/youbike`），功能併入地圖圖層。
 - 歸還時間篩選改為雙把手範圍滑桿（07:00–22:00，半小時為單位），於膠囊開啟的底部面板操作。
 
+### FRANKLIANGYU
+- 新增資料產生器第一版 `data/data_generate.py`，依計畫書資料字典產生 12 張表（USER 1,000 筆、BIKE 500、AVAILABLE_SLOT 5,000、RENTAL 10,000 等），輸出 CSV 與 SQL。
+- 新增台大學士班系所 `data/ntu_departments_only_bachelor.json`、全系所 `data/ntu_departments.json`，以及台大周邊 162 個 YouBike 站點 `data/stations_ntu_2026-10-26.csv`。
+
 ## 2026-12-03
+### hyuchi123
 - 新增 PostgreSQL 租借 schema、`borrow_slot` 交易、隔離的示範資料及兩連線搶車的驗證步驟。
 - 以 PostgreSQL 18 驗證兩個連線同時借用同一時段時，只有一筆進行中租借，另一個連線收到 `SLOT_IN_USE`。
 - 新增 Node HTTP API，支援登入、地圖查詢、解鎖、借還車、紀錄與評價。補上雙會話 HTTP 驗證步驟與前端 API 接入約定。
 - 新增車主開放時段 API，驗證營運時間、地標、校園範圍和停放照片，並在交易中處理重複上架及已到期時段。
+
+### ining310
 - 開 `feat/ui-redesign`，依互動原型改版介面；先更新 `docs/screens_and_navigation.md`（底部面板版地圖、開放借用、調整位置、單車圖）。
 - 地圖（探索）：底部面板三段高度，面板內為分段切換（全部、共享車、YouBike）、排序、列表；收起時顯示「最快取車」或選取項目摘要。搜尋改為全螢幕（最近搜尋、附近地標），篩選收進浮動按鈕。底部導覽加文字標籤，「地圖」改名「探索」。
 - 單車圖：新增 `BikeArt`（SVG，依顏色特徵換色），列表與開放借用改用它取代照片佔位。
@@ -31,6 +40,7 @@
 - 其餘頁面對齊新版：我的單車卡片改用 `BikeArt` 縮圖，未開放的單車直接有「開放借用」按鈕；紀錄卡片加單車縮圖；新增單車加即時預覽。車輛詳情、評價、榮譽榜、登入、註冊、借用中、還車、帳號、檢舉與後台原本已符合設計稿，未再改動。
 - 介面調整：我的單車頁「開放借用」改為未開放單車卡片內的外框按鈕（本頁無實心按鈕），新增單車改為清單末的虛線卡片，縮圖加內距與圓角；地圖「最快取車」卡片副標分兩行，避免「換車中等」斷行；地圖版權標示改貼在底部面板上緣（`--sheet-h`）；開放借用的歸還時間標題在預設營運結束時不再重複寫「最晚 22:00」。
 
+### Yoyokao
 - 修改檔案：`data/data_generate.py`。
   - 學號格式：修正 `USER.User_id` 為台大學士班標準 9 碼（`B` + 2 碼入學年 `11`–`15` + 對應 `ntu_departments_only_bachelor.json` 的 3 碼系所代碼 + 3 碼流水號，分組系所首碼對應組別碼），全數去重並保留既有 4 位組員 Admin 帳號。
   - 約束與重現性：`REPORT.Report_Type` 由 `'Password Leak'` 修正為資料字典規定之 `'Password_Leak'`；加入 `random.seed(42)` 確保結果可重現。
@@ -38,13 +48,14 @@
   - 待後續處理：時間區間重疊、跨表狀態衝突與資料真實度調整。
 - 新增檔案：`data/fetch_ntu_landmarks.py`、`data/ntu_landmarks.json`。
   - 呼叫 OpenStreetMap Overpass API（`out center;`）抓取台大校本部範圍內具中文名稱之館舍與地標座標，篩選 30 個代表性地標寫入 `data/ntu_landmarks.json`（保留 `src/api/seed.ts` 既有 10 個地標，並涵蓋主要教學館舍、熱門地標與企劃書淨空排程提及之明達館、機械系館、植物標本館）。
-- 新增 `docs/integration_plan.md`：資料集進資料庫、補齊 API、前後端整合的計畫；YouBike 歷史改用真實 availability 檔 10/20 白天資料進 MongoDB（10/23 資料凍結不用）。
 
 ## 2026-12-04
+### ining310
+- 新增 `docs/integration_plan.md`：資料集進資料庫、補齊 API、前後端整合的計畫；YouBike 歷史改用真實 availability 檔 10/20 白天資料進 MongoDB（10/23 資料凍結不用）。
 - 開 `feat/integration`：資料集進資料庫、補齊 API、前後端串接。決定沿用 Node http + pg；NoSQL 用 MongoDB 存 YouBike 歷史（未設定則備援 PostgreSQL）。
 - 資料產生器重寫為一致的歷史資料（租借落在時段內、無重疊、不借自己的車、檢舉對應真實租借），輸出 CSV 到 `data/generated/`，移除 pandas 相依；YouBike 歷史改用真實的 2026-10-20 白天快照（145,476 筆）。
 - 後端：migration 005（clearance_schedule、report、ybike_station、ybike_history、`sweep_slots`、`app_now`）；新增帳號、單車、時段修改與結束、地標與淨空、檢舉、榜單、後台、YouBike 共 29 條路由（含健康檢查），連同原有共 45 條（見 `docs/api_contract.md`）。
 - 載入器 `backend/dev/load-dataset.mjs`、migration 執行器、端對端檢查 `backend/dev/smoke-test.mjs`（39 項，含兩會話搶車）。
 - 前端：`src/api/http.ts` 與 `VITE_API=http` 切換；停放需求與搜尋紀錄抽成 `parking.ts`、`recent.ts`；Vite 將 `/api` 轉到後端。以 Playwright 驗證登入、探索、借車、解鎖、還車、評價、新增單車、開放與修改與結束時段、檢舉、後台頁面無主控台錯誤，兩個瀏覽器同時借同一台車只有一人成功。
 - README 補單機執行步驟與併行展示步驟；新增 `data/README.md`、`docs/api_contract.md`。
-
+- 新增技術文件 `docs/technical_document.md`：架構、資料庫設計、併行控制、API 與安全、NoSQL、資料集、前端架構、規則對照與已知限制。
