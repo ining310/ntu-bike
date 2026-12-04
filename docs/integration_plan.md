@@ -54,7 +54,7 @@
 
 ### 1. Schema 補齊（後端）
 - 新 migration：clearance_schedule、report、ybike_station；landmark 補欄位；索引依計畫書（部分唯一索引已有）。
-- YBIKE_HISTORY 依第 2、5 點進 MongoDB（或 PostgreSQL 備援）。
+- YBIKE_HISTORY 依第 2、5 點進 MongoDB；借車搜尋紀錄也存 MongoDB。MongoDB 為必要元件，無備援。
 
 ### 2. 資料載入器
 - `data/load_to_db.py`：產生器 CSV → 轉換 → 寫入；可重複執行（先清空）。
@@ -68,7 +68,7 @@
 4. YouBike：stations 與換車率聚合。
 5. 檢舉與榜單。
 6. 後台 9 個。
-7. 停放熱力與最近搜尋：熱力由後端依歷史租借聚合；最近搜尋可留在前端 localStorage，不需 API（建議）。
+7. 停放熱力與最近搜尋：熱力由後端依歷史租借聚合；最近搜尋改存 MongoDB（`/api/searches`）。
 - 每條都沿用前端 `src/api/impl.ts` 的回傳型別，欄位名在 API 層 snake_case ↔ camelCase 轉換。
 
 ### 4. 前端接真後端

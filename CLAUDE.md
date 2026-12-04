@@ -12,7 +12,7 @@ DB115-1 期末專案，第 21 組
 
 ## 目前分工與範圍
 - 四人分工：前端 1 人、後端 1 人、資料生成 2 人（Python pipeline，產生貼近真實的測試資料）；另有展示影片、簡報、書面報告需分頭完成。
-- 關聯式資料庫為 PostgreSQL；後端為 Node.js（內建 http + pg，見 `backend/`）；NoSQL 用 MongoDB 存 YouBike 歷史快照（未設定時備援 PostgreSQL）。
+- 關聯式資料庫為 PostgreSQL；後端為 Node.js（內建 http + pg，見 `backend/`）；NoSQL 用 MongoDB（必要元件）存 YouBike 歷史快照與借車搜尋紀錄。
 - 資料生成以 `data/README.md` 的真實 YouBike 資料為參考；API 契約以 `src/api/` 的函式簽章為準，後端依此實作。
 - 前端必須能獨立運作：預設走 Mock API 層，`VITE_API=http` 時連真後端（`src/api/http.ts`）；兩者函式簽章一致。
 - 前端是純 SPA，只透過 API 取得資料；商業規則的最終驗證由後端負責，前端只做即時回饋與防呆。
@@ -37,7 +37,7 @@ DB115-1 期末專案，第 21 組
 
 ## 技術堆疊
 - Vite + React + TypeScript + Tailwind CSS（前端）。
-- 資料庫：關聯式為 **PostgreSQL**（部分唯一索引、交易與鎖）；NoSQL 為 **MongoDB**（YouBike 歷史快照）；後端 Node.js。
+- 資料庫：關聯式為 **PostgreSQL**（部分唯一索引、交易與鎖）；NoSQL 為 **MongoDB**（YouBike 歷史快照、借車搜尋紀錄）；後端 Node.js。
 - 課程硬性要求，設計時要留好介面：
   - 前後端分離、透過 API 傳遞資料。
   - client-server 架構，展示時至少開兩個前端程式連同一個後端，並展示併行控制（例如兩人同時搶同一台車）。

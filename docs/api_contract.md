@@ -3,7 +3,7 @@
 後端：`backend/`（Node.js + PostgreSQL）。前端對應 `src/api/http.ts`，函式簽章與 `src/api/impl.ts`（mock）相同。
 格式：JSON、欄位 camelCase、時間為含時區的 ISO 字串。身分以 Cookie `ntubike_session`（HttpOnly、SameSite=Strict）判斷。
 錯誤：HTTP 狀態碼加 `{ code, message, data? }`，`code` 與前端 `ApiError.code` 一致（如 `SLOT_IN_USE`、`OUT_OF_RANGE`）。
-`POST`、`PATCH` 必須為 `application/json`，且 Origin 與 Host 相同。
+`POST`、`PATCH` 必須為 `application/json`；所有非 GET 請求的 Origin 必須與 Host 相同。
 
 權限：公開 = 不需登入；登入 = 一般使用者；車主 = 單車擁有者；Admin = 業務經營者。
 
@@ -49,10 +49,13 @@
 | GET `/api/clearance-alerts` | 我的開放地標的淨空提醒（`listMyClearanceAlerts`） |
 | GET `/api/landmarks/:id/clearance-alerts` | 公開，地標淨空提醒（`getClearanceAlerts`） |
 
-## YouBike、檢舉、榜單
+## YouBike、搜尋紀錄、檢舉、榜單
 | 方法與路徑 | 權限 | 說明 |
 |---|---|---|
 | GET `/api/stations` | 公開 | 站點、車數與換車率（`listStations`） |
+| GET `/api/searches` | 公開（訪客為空） | 最近 5 筆搜尋，存於 MongoDB（`listRecentSearches`） |
+| POST `/api/searches` `{q}` | 公開（訪客不留紀錄） | 記錄搜尋關鍵字（`addRecentSearch`） |
+| DELETE `/api/searches` | 公開（訪客無作用） | 清除我的搜尋紀錄（`clearRecentSearches`） |
 | POST `/api/reports` | 登入 | 檢舉（`createReport`） |
 | GET `/api/reports` | 登入 | 我的檢舉（`listMyReports`） |
 | GET `/api/reports/:id/photo` | 檢舉人、Admin | 證據照片 |
@@ -73,7 +76,6 @@
 
 ## 前端計算、不經後端
 - 停放需求熱力（`getParkingDemand`、`getParkingScore`）：依地標與站點在前端計算（`src/api/parking.ts`）。
-- 最近搜尋（`listRecentSearches` 等）：存於瀏覽器 localStorage（`src/api/recent.ts`）。
 - `devResetData`：只在 mock 有作用；連線後端時以 `npm run db:load` 重置。
 
 ## 其他

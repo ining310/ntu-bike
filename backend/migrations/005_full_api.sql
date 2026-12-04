@@ -123,16 +123,6 @@ CREATE TABLE ybike_station (
     longitude numeric(11, 8) NOT NULL
 );
 
--- 未設定 MongoDB 時的備援：YouBike 歷史快照（update_time 為台北當地時間，不含時區）
-CREATE TABLE ybike_history (
-    sno varchar(20) NOT NULL REFERENCES ybike_station ON DELETE CASCADE,
-    update_time timestamp NOT NULL,
-    available_rent_bikes integer NOT NULL,
-    available_return_bikes integer NOT NULL,
-    PRIMARY KEY (sno, update_time)
-);
-CREATE INDEX ybike_history_time ON ybike_history (update_time);
-
 CREATE INDEX rental_slot ON rental (slot_id);
 CREATE INDEX available_slot_active ON available_slot (return_deadline) WHERE status IN ('Open', 'Unreturned');
 CREATE INDEX rating_rental ON rating (rental_id);

@@ -52,10 +52,11 @@
 ## 2026-12-04
 ### ining310
 - 新增 `docs/integration_plan.md`：資料集進資料庫、補齊 API、前後端整合的計畫；YouBike 歷史改用真實 availability 檔 10/20 白天資料進 MongoDB（10/23 資料凍結不用）。
-- 開 `feat/integration`：資料集進資料庫、補齊 API、前後端串接。決定沿用 Node http + pg；NoSQL 用 MongoDB 存 YouBike 歷史（未設定則備援 PostgreSQL）。
+- 開 `feat/integration`：資料集進資料庫、補齊 API、前後端串接。決定沿用 Node http + pg；NoSQL 用 MongoDB 存 YouBike 歷史。
 - 資料產生器重寫為一致的歷史資料（租借落在時段內、無重疊、不借自己的車、檢舉對應真實租借），輸出 CSV 到 `data/generated/`，移除 pandas 相依；YouBike 歷史改用真實的 2026-10-20 白天快照（145,476 筆）。
 - 後端：migration 005（clearance_schedule、report、ybike_station、ybike_history、`sweep_slots`、`app_now`）；新增帳號、單車、時段修改與結束、地標與淨空、檢舉、榜單、後台、YouBike 共 29 條路由（含健康檢查），連同原有共 45 條（見 `docs/api_contract.md`）。
 - 載入器 `backend/dev/load-dataset.mjs`、migration 執行器、端對端檢查 `backend/dev/smoke-test.mjs`（39 項，含兩會話搶車）。
 - 前端：`src/api/http.ts` 與 `VITE_API=http` 切換；停放需求與搜尋紀錄抽成 `parking.ts`、`recent.ts`；Vite 將 `/api` 轉到後端。以 Playwright 驗證登入、探索、借車、解鎖、還車、評價、新增單車、開放與修改與結束時段、檢舉、後台頁面無主控台錯誤，兩個瀏覽器同時借同一台車只有一人成功。
 - README 補單機執行步驟與併行展示步驟；新增 `data/README.md`、`docs/api_contract.md`。
 - 新增技術文件 `docs/technical_document.md`：架構、資料庫設計、併行控制、API 與安全、NoSQL、資料集、前端架構、規則對照與已知限制。
+- MongoDB 改為必要元件（移除 PostgreSQL 備援與 `ybike_history` 表）：借車搜尋紀錄改存 MongoDB（`search_history`，`/api/searches`，每人最近 5 筆，換裝置仍在）；`NTUBIKE_MONGODB_URL` 未設定或連不上時後端與載入器直接報錯。端對端檢查增為 43 項。

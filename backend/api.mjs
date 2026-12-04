@@ -116,7 +116,7 @@ async function lockPassword(db, rentalId, userId) {
   return decryptLockPassword(rows[0].lock_password_encrypted)
 }
 
-export function createApiHandler(db, ybike) {
+export function createApiHandler(db, { ybike, searches }) {
   let lastSweep = 0
   const routes = [
     ['POST', /^\/api\/auth\/login$/, (request, response) => login(db, request, response)],
@@ -273,6 +273,17 @@ export function createApiHandler(db, ybike) {
       await admin.setScheduleStatus(db, parseId(id), (await readBody(request)).status)
       json(response, 200, null)
     }],
+    ['GET', /^\/api\/searches$/, async (request, response) => {
+      json(response, 200, await searches.list(await sessionUser(db, request)))
+    }],
+    ['POST', /^\/api\/searches$/, async (request, response) => {
+      await searches.add(await sessionUser(db, request), (await readBody(request)).q)
+      json(response, 200, null)
+    }],
+    ['DELETE', /^\/api\/searches$/, async (request, response) => {
+      await searches.clear(await sessionUser(db, request))
+      json(response, 200, null)
+    }],
     ['GET', /^\/api\/health$/, async (_request, response) => {
       await db.query('SELECT 1')
       json(response, 200, { ok: true })
@@ -283,8 +294,8 @@ export function createApiHandler(db, ybike) {
     response.setHeader('Cache-Control', 'no-store')
     response.setHeader('X-Content-Type-Options', 'nosniff')
     try {
-      if (request.method === 'POST' || request.method === 'PATCH') {
-        if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) {
+      if (request.method !== 'GET') {
+        if (request.method !== 'DELETE' && !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) {
           throw new ApiError(415, 'INVALID', '請使用 JSON 格式')
         }
         const { origin, host } = request.headers

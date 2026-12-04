@@ -7,10 +7,8 @@ import type {
 import { ApiError, bikeTitle } from './impl'
 import type { LatLng, SlotInput } from './impl'
 import { createParking } from './parking'
-import { createRecent } from './recent'
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api'
-let currentUserId: string | null = null
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response
@@ -48,26 +46,19 @@ const position = (pos?: LatLng) => query({ lat: pos?.lat, lng: pos?.lng })
 /* ---------------- 認證 ---------------- */
 
 export async function login(userId: string, password: string): Promise<UserProfile> {
-  const user = await call<UserProfile>('POST', '/auth/login', { userId, password })
-  currentUserId = user.userId
-  return user
+  return call<UserProfile>('POST', '/auth/login', { userId, password })
 }
 
 export async function register(input: { userId: string; userName: string; deptId: string; password: string }): Promise<UserProfile> {
-  const user = await call<UserProfile>('POST', '/auth/register', input)
-  currentUserId = user.userId
-  return user
+  return call<UserProfile>('POST', '/auth/register', input)
 }
 
 export async function logout(): Promise<void> {
-  currentUserId = null
   await call<null>('POST', '/auth/logout', {})
 }
 
 export async function getSessionUser(): Promise<UserProfile | null> {
-  const user = await call<UserProfile | null>('GET', '/auth/session')
-  currentUserId = user?.userId ?? null
-  return user
+  return call<UserProfile | null>('GET', '/auth/session')
 }
 
 export const listDepartments = () => call<Department[]>('GET', '/departments')
@@ -146,14 +137,21 @@ export async function devResetData(): Promise<void> {
   throw new ApiError('UNSUPPORTED', '已連線至真實後端，請改用 npm run db:load 重置資料')
 }
 
+/* ---------------- 搜尋紀錄（後端 MongoDB） ---------------- */
+
+export const listRecentSearches = () => call<string[]>('GET', '/searches').catch(() => [] as string[])
+export const addRecentSearch = async (q: string): Promise<void> => {
+  if (!q.trim()) return
+  await call<null>('POST', '/searches', { q }).catch(() => undefined)
+}
+export const clearRecentSearches = async (): Promise<void> => {
+  await call<null>('DELETE', '/searches').catch(() => undefined)
+}
+
 /* ---------------- 前端計算（與 mock 共用） ---------------- */
 
 const parking = createParking(async () => ({ landmarks: await listLandmarks(), stations: await listStations() }))
 export const getParkingDemand = parking.getParkingDemand
 export const getParkingScore = parking.getParkingScore
-const recent = createRecent(() => currentUserId)
-export const listRecentSearches = recent.listRecentSearches
-export const addRecentSearch = recent.addRecentSearch
-export const clearRecentSearches = recent.clearRecentSearches
 
 export { ApiError, bikeTitle }

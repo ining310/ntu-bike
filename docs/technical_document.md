@@ -15,7 +15,7 @@
    ▼
  Node.js HTTP API（backend/，無框架，pg 連線池）
    ├──► PostgreSQL：使用者、單車、時段、租借、評價、檢舉、地標、淨空、YouBike 站點（交易與鎖）
-   └──► MongoDB：YouBike 歷史快照（未設定時備援 PostgreSQL）
+   └──► MongoDB（必要）：YouBike 歷史快照、借車搜尋紀錄
 ```
 
 - 前後端分離，前端只透過 `src/api/` 取得資料；商業規則的最終驗證在後端，前端只做即時回饋與防呆。
@@ -26,7 +26,7 @@
 |---|---|
 | 前端 | Vite、React 19、TypeScript、Tailwind CSS 4、React Router、Leaflet（OpenStreetMap 圖磚）、lucide 圖示 |
 | 後端 | Node.js 20（內建 `http`）、`pg` 8、`mongodb` 6；密碼雜湊與加密用 Node `crypto` |
-| 資料庫 | PostgreSQL 14 以上、MongoDB（選用） |
+| 資料庫 | PostgreSQL 14 以上、MongoDB（必要） |
 | 資料生成 | Python 3.8 以上（標準函式庫，不需套件） |
 
 ## 2. 目錄結構
@@ -53,7 +53,7 @@ data/           data_generate.py、地標與系所 JSON、YouBike 站點與歷�
 | `rental` | 已歸還者必有歸還時間、座標、照片；`actual_return_at > start_at` |
 | `rating` | 主鍵 `(rental_id, rater_role)`，每筆租借雙方各評一次；`score` 1–5 |
 | `report` | `reporter_id <> target_id`；`(status = 'Pending') = (resolved_at IS NULL)`；`rental_id` 可為空 |
-| `ybike_station`、`ybike_history` | 站點 162 筆；歷史為 MongoDB 備援表，主鍵 `(sno, update_time)` |
+| `ybike_station` | 站點 162 筆；歷史快照不在 PostgreSQL，存於 MongoDB |
 | `app_session`、`rental_photo`、`slot_photo` | 實作用：會話（只存 token 的 SHA-256）、歸還與停放照片（bytea） |
 
 **部分唯一索引**（併行規則由資料庫保證，而非應用程式判斷）：
@@ -106,7 +106,8 @@ data/           data_generate.py、地標與系所 JSON、YouBike 站點與歷�
 - 適合用 NoSQL 的原因：只增不改的時間序列、寫入量大、讀取是時間範圍掃描與聚合，不需關聯。
 - **重播**：資料只有一天，查詢時把「現在的台北時刻」對應到該日同一時刻（07:00 前與 22:00 後夾在邊界），讓車數看起來是即時的。
 - **換車率**（`turnoverPerHour`）：取最近 2 小時，相鄰快照可借車數差的絕對值總和 ÷ 經過小時數；結果快取 30 秒。
-- 未設定 `NTUBIKE_MONGODB_URL` 時改查 PostgreSQL 的 `ybike_history`（邏輯相同，兩種模式都通過端對端檢查）。
+- **搜尋紀錄**（`search_history` 集合）：文件 `{ userId, q, at }`，`(userId, q)` 唯一，重複搜尋只更新時間；每位使用者只保留最近 5 筆；訪客不留紀錄。換瀏覽器或裝置後紀錄仍在。
+- MongoDB 為必要元件：`NTUBIKE_MONGODB_URL` 未設定或連不上時，後端與載入器直接報錯、不啟動，沒有備援。
 - 站點基本資料（名稱、容量、座標）在 PostgreSQL 的 `ybike_station`。
 
 ## 7. 資料集與載入
@@ -122,7 +123,7 @@ data/           data_generate.py、地標與系所 JSON、YouBike 站點與歷�
 
 - `src/api/index.ts` 依 `VITE_API` 選擇 `impl.ts`（mock）或 `http.ts`，並對回傳值 `structuredClone`，讓兩種模式行為一致（呼叫端拿到的是快照）。
 - `http.ts` 把 HTTP 錯誤轉成 `ApiError(code, message, data)`；網路失敗為 `NETWORK`。
-- 不經後端、兩種模式共用的前端計算：停放需求熱力（`parking.ts`，依地標與 YouBike 站點的需求曲線算 14 公尺格狀分數與前三名）與最近搜尋（`recent.ts`，localStorage）。
+- 不經後端的前端計算：停放需求熱力（`parking.ts`，依地標與 YouBike 站點的需求曲線算 14 公尺格狀分數與前三名），兩種模式共用。搜尋紀錄在真後端模式走 `/api/searches`（MongoDB），只有 mock 模式才存 localStorage（`recent.ts`）。
 - 狀態：`context/App` 保存登入使用者與提示訊息；頁面以 `useAsync` 載入資料，載入中用固定高度的 skeleton。
 - 設計約定見 `CLAUDE.md`（石墨主色、單頁最多一個實心按鈕、版面穩定、繁體中文文案）。
 

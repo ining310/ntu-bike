@@ -1,7 +1,4 @@
-import { MongoClient } from 'mongodb'
-
-// YouBike 歷史快照（台大周邊 162 站、每分鐘）。有設定 NTUBIKE_MONGODB_URL 時存於 MongoDB，
-// 否則使用 PostgreSQL 的 ybike_history 備援。資料是 2026-10-20 的一整天，
+// YouBike 歷史快照（台大周邊 162 站、每分鐘），存於 MongoDB 的 ybike_history 集合。資料是 2026-10-20 的一整天，
 // 查詢時把「現在的台北時刻」對應到該日同一時刻（重播），讓換車資訊看起來是即時的。
 const REPLAY_DATE = '2026-10-20'
 const WINDOW_MINUTES = 120
@@ -19,31 +16,13 @@ function taipeiClock(now = new Date()) {
 
 const stamp = (date, minutes) => `${date} ${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}:00`
 
-export function createYbike(db, mongoUrl, clockOffsetMs = () => 0) {
-  let mongo = null
-  let collection = null
+export function createYbike(db, mongoDb, clockOffsetMs = () => 0) {
+  const collection = mongoDb.collection('ybike_history')
   let cache = null
 
-  async function mongoCollection() {
-    if (!mongoUrl) return null
-    if (!collection) {
-      mongo = new MongoClient(mongoUrl, { serverSelectionTimeoutMS: 3000 })
-      await mongo.connect()
-      collection = mongo.db(process.env.NTUBIKE_MONGODB_DB ?? 'ntu_bike').collection('ybike_history')
-    }
-    return collection
-  }
-
   async function snapshots(from, to) {
-    const col = await mongoCollection()
-    if (col) {
-      return (await col.find({ t: { $gte: from, $lte: to } }, { projection: { _id: 0 } }).sort({ sno: 1, t: 1 }).toArray())
-        .map((d) => ({ sno: d.sno, t: d.t, rent: d.rent, ret: d.ret }))
-    }
-    const { rows } = await db.query(`SELECT sno, to_char(update_time, 'YYYY-MM-DD HH24:MI:SS') AS t,
-        available_rent_bikes AS rent, available_return_bikes AS ret
-      FROM ybike_history WHERE update_time BETWEEN $1 AND $2 ORDER BY sno, update_time`, [from, to])
-    return rows
+    return (await collection.find({ t: { $gte: from, $lte: to } }, { projection: { _id: 0 } }).sort({ sno: 1, t: 1 }).toArray())
+      .map((d) => ({ sno: d.sno, t: d.t, rent: d.rent, ret: d.ret }))
   }
 
   async function stations() {
@@ -78,5 +57,5 @@ export function createYbike(db, mongoUrl, clockOffsetMs = () => 0) {
     return rows
   }
 
-  return { stations, close: () => mongo?.close() }
+  return { stations }
 }

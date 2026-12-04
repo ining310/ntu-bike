@@ -2,7 +2,7 @@
 // 可重複執行：會先清空所有資料表。
 //
 //   NTUBIKE_DATABASE_URL=postgresql://... NTUBIKE_LOCK_KEY=<64 hex> \
-//   [NTUBIKE_MONGODB_URL=mongodb://127.0.0.1:27017] node backend/dev/load-dataset.mjs
+//   NTUBIKE_MONGODB_URL=mongodb://127.0.0.1:27017 node backend/dev/load-dataset.mjs
 //
 // 轉換重點：USER → app_user（以 scrypt 雜湊展示密碼）、大鎖密碼 → 雜湊＋AES-GCM 加密、
 // 相對日期的淨空排程平移到載入當天、依載入當下時間建立「進行中」的時段與租借（營運時間內才會建立）。
@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
-import { MongoClient } from 'mongodb'
+import { connectMongo } from '../mongo.mjs'
 import { encryptLockPassword, hashPassword } from '../security.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -81,6 +81,7 @@ function rng(seed) {
 
 async function main() {
   if (!process.env.NTUBIKE_DATABASE_URL) throw new Error('請設定 NTUBIKE_DATABASE_URL')
+  const mongo = await connectMongo() // MongoDB 為必要元件，先確認可連線再動資料庫
   const db = new pg.Pool({ connectionString: process.env.NTUBIKE_DATABASE_URL, max: 4 })
   const client = await db.connect()
   const random = rng(20261204)
@@ -94,7 +95,7 @@ async function main() {
 
     await client.query('BEGIN')
     await client.query(`TRUNCATE app_session, rating, rental_photo, rental, slot_photo, report, available_slot,
-      bike_feature, bike, clearance_schedule, landmark, app_user, department, ybike_history, ybike_station RESTART IDENTITY CASCADE`)
+      bike_feature, bike, clearance_schedule, landmark, app_user, department, ybike_station RESTART IDENTITY CASCADE`)
 
     const { rows: [{ today, minutes }] } = await client.query(`SELECT
       to_char(app_now() AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD') AS today,
@@ -165,32 +166,30 @@ async function main() {
     await client.query('COMMIT')
     Object.assign(count, live)
 
-    // YouBike 歷史快照
+    // MongoDB：YouBike 歷史快照與借車搜尋紀錄
     const history = table('YBIKE_HISTORY')
-    if (process.env.NTUBIKE_MONGODB_URL) {
-      const mongo = new MongoClient(process.env.NTUBIKE_MONGODB_URL)
-      await mongo.connect()
-      const col = mongo.db(process.env.NTUBIKE_MONGODB_DB ?? 'ntu_bike').collection('ybike_history')
-      await col.deleteMany({})
-      for (let i = 0; i < history.length; i += 20000) {
-        await col.insertMany(history.slice(i, i + 20000).map((h) => ({
-          sno: h.Sno, t: h.Update_Time, rent: Number(h.Available_Rent_Bikes), ret: Number(h.Available_Return_Bikes),
-        })), { ordered: false })
-      }
-      await col.createIndex({ t: 1, sno: 1 })
-      await mongo.close()
-      count['ybike_history (MongoDB)'] = history.length
-    } else {
-      await bulk(db, 'ybike_history', [['sno', 'text'], ['update_time', 'timestamp'], ['available_rent_bikes', 'int'], ['available_return_bikes', 'int']],
-        history.map((h) => [h.Sno, h.Update_Time, h.Available_Rent_Bikes, h.Available_Return_Bikes]), 5000)
-      count['ybike_history (PostgreSQL)'] = history.length
+    const col = mongo.db.collection('ybike_history')
+    await col.deleteMany({})
+    for (let i = 0; i < history.length; i += 20000) {
+      await col.insertMany(history.slice(i, i + 20000).map((h) => ({
+        sno: h.Sno, t: h.Update_Time, rent: Number(h.Available_Rent_Bikes), ret: Number(h.Available_Return_Bikes),
+      })), { ordered: false })
     }
+    await col.createIndex({ t: 1, sno: 1 })
+    count['ybike_history (MongoDB)'] = history.length
+
+    const searches = mongo.db.collection('search_history')
+    await searches.deleteMany({})
+    const demoSearches = ['總圖書館', '紅色貼紙', '醉月湖']
+    await searches.insertMany(demoSearches.map((q, i) => ({ userId: 'B12901001', q, at: new Date(Date.now() - i * 3600e3) })))
+    count['search_history (MongoDB)'] = demoSearches.length
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {})
     throw error
   } finally {
     client.release()
     await db.end()
+    await mongo.client.close()
   }
   console.table(count)
   console.log(`展示帳號密碼：${demoPassword}（B12901001、B11501007、admin01 等）`)

@@ -16,7 +16,7 @@ npm run build    # 型別檢查與正式建置
 ```
 
 ### 前端、後端、資料庫一起跑（單機）
-需要 PostgreSQL 14 以上、Python 3.8 以上（產生資料集，不需額外套件）；MongoDB 為選用（未設定時 YouBike 歷史改存 PostgreSQL）。
+需要 PostgreSQL 14 以上、Python 3.8 以上（產生資料集，不需額外套件）；MongoDB 為**必要**（YouBike 歷史快照與借車搜尋紀錄存放處，未設定或連不上時後端不會啟動）。
 
 ```bash
 npm install && npm --prefix backend ci
@@ -24,8 +24,9 @@ npm install && npm --prefix backend ci
 createdb ntu_bike
 export NTUBIKE_DATABASE_URL=postgresql://localhost/ntu_bike
 export NTUBIKE_LOCK_KEY="$(openssl rand -hex 32)"      # 加密大鎖密碼用；重啟時沿用同一把
-export NTUBIKE_MONGODB_URL=mongodb://127.0.0.1:27017   # 選用
+export NTUBIKE_MONGODB_URL=mongodb://127.0.0.1:27017   # 必要
 
+# MongoDB 需先安裝並啟動（預設埠 27017）
 npm run db:setup     # 產生資料集、套用 migration、載入資料庫（約 30 秒）
 npm run api          # 後端 http://127.0.0.1:3001（保持執行）
 npm run dev:http     # 另開終端機：前端連線真實後端
