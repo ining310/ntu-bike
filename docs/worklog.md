@@ -50,15 +50,31 @@
   - 呼叫 OpenStreetMap Overpass API（`out center;`）抓取台大校本部範圍內具中文名稱之館舍與地標座標，篩選 30 個代表性地標寫入 `data/ntu_landmarks.json`（保留 `src/api/seed.ts` 既有 10 個地標，並涵蓋主要教學館舍、熱門地標與企劃書淨空排程提及之明達館、機械系館、植物標本館）。
 
 ## 2026-12-04
+### Yoyokao
+- 合併遠端 `origin/main` 最新後端 PostgreSQL migration 進度至 `feat/data-generation`。
+- 修改 `data/data_generate.py` 對齊後端 PostgreSQL Schema 與跨表一致性（維持單一 SQL 輸出與既有密碼佔位格式）：
+  - 表名對齊：將 `USER` 改為 `app_user`（對應後端 `001_rental_tables.sql`）。
+  - 併行與唯一約束：產生 `RENTAL` 時同步控管 `active_slots_for_rentals` 與 `active_borrowers`，確保同一開放時段與同一借車者各自最多僅有一筆 `Ongoing` 或 `Overdue` 租借。
+  - 時區與時間軸：所有時間戳記統一加上 `+08:00`；`AVAILABLE_SLOT` 嚴格落在台北時間同日 `07:00–22:00` 且同車歷史與進行中時段不重疊；`RENTAL` 依所屬時段區間接力產生且同槽、同借車者均不重疊；`CLEARANCE_SCHEDULE` 依 `Planned`／`Completed`／`Cancelled` 對齊日期並優先涵蓋明達館、機械系館、植物標本館。
+  - 跨表狀態一致性：排除 Admin 帳號與停權／維修／下架實體參與進行中交易；排除自借與自檢舉；`Cancelled` 時段無租借、`Closed` 時段僅含 `Returned`、`Open` 時段僅允許 `Ongoing`、`Unreturned` 時段與 `Overdue` 租借一對一對應；`REPORT` 有綁租借者皆為真實當事人且 `Created_At >= Start_At`，`Upheld` 檢舉對象均對應 `Deleted` 帳號。
+  - 序列同步：於 `ntu_p2p_bike_massive.sql` 尾端補上 `bike.bike_id`、`landmark.landmark_id`、`available_slot.slot_id`、`rental.rental_id` 之 `setval(pg_get_serial_sequence(...))` 同步語法。
+- 改用台大總務處官方地圖 WFS 新版圖層整合更新 `data/fetch_ntu_landmarks.py` 與 `data/ntu_landmarks.json`（由 30 筆擴充為 **143 筆**）：
+  - 篩選與對齊規則：限定公館校本部範圍（`25.0105–25.0245, 121.5325–121.5475`），排除農牧設施、後勤機電、倉庫、公廁、警衛室、空名、重複名與 `澤霖館` 錯字；車棚僅保留 4 個獨立大型車棚（`四號館車棚`、`第五車棚`、`第七車棚`、`第八車棚`），移除宿舍細分車棚；另以 OSM Overpass API 補齊 WFS 缺漏之 `舟山路口` 與 `辜振甫先生紀念圖書館`（合計 WFS 141 筆 + Overpass 2 筆）。
+  - 保留 `src/api/seed.ts` 既有 10 個地標名稱（確保 `getParkingDemand` 的 `commute`／`study`／`meal` 需求曲線正常觸發），並同步更新 `data/data_generate.py` 之 `CLEARANCE_SCHEDULE` 對應 `明達館`、`機械工程館`、`植物標本館`。
+
 ### ining310
 - 新增 `docs/integration_plan.md`：資料集進資料庫、補齊 API、前後端整合的計畫；YouBike 歷史改用真實 availability 檔 10/20 白天資料進 MongoDB（10/23 資料凍結不用）。
 - 開 `feat/integration`：資料集進資料庫、補齊 API、前後端串接。決定沿用 Node http + pg；NoSQL 用 MongoDB 存 YouBike 歷史。
-- 資料產生器重寫為一致的歷史資料（租借落在時段內、無重疊、不借自己的車、檢舉對應真實租借），輸出 CSV 到 `data/generated/`，移除 pandas 相依；YouBike 歷史改用真實的 2026-10-20 白天快照（145,476 筆）。
-- 後端：migration 005（clearance_schedule、report、ybike_station、ybike_history、`sweep_slots`、`app_now`）；新增帳號、單車、時段修改與結束、地標與淨空、檢舉、榜單、後台、YouBike 共 29 條路由（含健康檢查），連同原有共 45 條（見 `docs/api_contract.md`）。
+- 後端：migration 005（clearance_schedule、report、ybike_station、`sweep_slots`、`app_now`）；新增帳號、單車、時段修改與結束、地標與淨空、檢舉、榜單、後台、YouBike 共 29 條路由（含健康檢查），連同原有共 45 條（見 `docs/api_contract.md`）。
 - 載入器 `backend/dev/load-dataset.mjs`、migration 執行器、端對端檢查 `backend/dev/smoke-test.mjs`（39 項，含兩會話搶車）。
 - 前端：`src/api/http.ts` 與 `VITE_API=http` 切換；停放需求與搜尋紀錄抽成 `parking.ts`、`recent.ts`；Vite 將 `/api` 轉到後端。以 Playwright 驗證登入、探索、借車、解鎖、還車、評價、新增單車、開放與修改與結束時段、檢舉、後台頁面無主控台錯誤，兩個瀏覽器同時借同一台車只有一人成功。
-- README 補單機執行步驟與併行展示步驟；新增 `data/README.md`、`docs/api_contract.md`。
+- README 補單機執行步驟與併行展示步驟；新增 `docs/api_contract.md`。
 - 新增技術文件 `docs/technical_document.md`：架構、資料庫設計、併行控制、API 與安全、NoSQL、資料集、前端架構、規則對照與已知限制。
 - MongoDB 改為必要元件（移除 PostgreSQL 備援與 `ybike_history` 表）：借車搜尋紀錄改存 MongoDB（`search_history`，`/api/searches`，每人最近 5 筆，換裝置仍在）；`NTUBIKE_MONGODB_URL` 未設定或連不上時後端與載入器直接報錯。端對端檢查增為 43 項。
 - 單車詳情移除「取車後可查看上一棒還車照片」與「免費互助，不涉及金錢」兩列說明。
 - 建議停放地點改由資料庫統計：新增 `GET /api/parking/demand`、`/api/parking/score`（由歷史租借與開放時段統計熱力與預估被借機率），前端真後端模式不再用前端模擬曲線。端對端檢查增為 47 項。
+- 修改 `data/data_generate.py`、新增 `data/ybike_history_ntu_2026-10-20.jsonl.gz`、`data/README.md`（ining310）：
+  - 輸出 `data/generated/*.csv` 供後端載入器使用；不再依賴 pandas；歷史時段與租借皆已結束，進行中的資料改由載入器依當下時間建立。
+  - `YBIKE_HISTORY` 改用真實的 TDX 2026-10-20 白天每分鐘快照（145,476 筆）。
+  - 地標與時段、租借開始時間依人流與需求曲線加權，讓建議停放地點的統計有可辨識的分布。
+  - 與 `cdad367` 版本的差異：未移植「排除停權、維修、下架單車參與交易」與「`Upheld` 檢舉對象須為已停權使用者」兩條跨表規則，待確認。

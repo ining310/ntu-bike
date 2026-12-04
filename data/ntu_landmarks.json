@@ -2,64 +2,64 @@
   {
     "Landmark_id": 1,
     "Landmark_Name": "總圖書館",
-    "Center_Lat": 25.017549,
-    "Center_Lng": 121.540946,
+    "Center_Lat": 25.017554,
+    "Center_Lng": 121.540917,
     "Status": "Active"
   },
   {
     "Landmark_id": 2,
     "Landmark_Name": "校門口",
-    "Center_Lat": 25.016922,
-    "Center_Lng": 121.533842,
+    "Center_Lat": 25.016858,
+    "Center_Lng": 121.533779,
     "Status": "Active"
   },
   {
     "Landmark_id": 3,
     "Landmark_Name": "學生活動中心",
-    "Center_Lat": 25.018024,
-    "Center_Lng": 121.54011,
+    "Center_Lat": 25.018025,
+    "Center_Lng": 121.540033,
     "Status": "Active"
   },
   {
     "Landmark_id": 4,
     "Landmark_Name": "醉月湖",
-    "Center_Lat": 25.020174,
-    "Center_Lng": 121.537608,
+    "Center_Lat": 25.02014,
+    "Center_Lng": 121.537843,
     "Status": "Active"
   },
   {
     "Landmark_id": 5,
     "Landmark_Name": "小福樓",
-    "Center_Lat": 25.018443,
-    "Center_Lng": 121.53736,
+    "Center_Lat": 25.018666,
+    "Center_Lng": 121.537327,
     "Status": "Active"
   },
   {
     "Landmark_id": 6,
     "Landmark_Name": "體育館",
-    "Center_Lat": 25.01971,
-    "Center_Lng": 121.536489,
+    "Center_Lat": 25.0197,
+    "Center_Lng": 121.536423,
     "Status": "Active"
   },
   {
     "Landmark_id": 7,
     "Landmark_Name": "普通大樓",
-    "Center_Lat": 25.018548,
-    "Center_Lng": 121.536743,
+    "Center_Lat": 25.018536,
+    "Center_Lng": 121.536545,
     "Status": "Active"
   },
   {
     "Landmark_id": 8,
     "Landmark_Name": "資訊大樓",
-    "Center_Lat": 25.019516,
-    "Center_Lng": 121.54164,
+    "Center_Lat": 25.020879,
+    "Center_Lng": 121.539845,
     "Status": "Active"
   },
   {
     "Landmark_id": 9,
     "Landmark_Name": "第二學生活動中心",
-    "Center_Lat": 25.012936,
-    "Center_Lng": 121.536608,
+    "Center_Lat": 25.012826,
+    "Center_Lng": 121.536586,
     "Status": "Active"
   },
   {
@@ -71,142 +71,933 @@
   },
   {
     "Landmark_id": 11,
-    "Landmark_Name": "博雅教學館",
-    "Center_Lat": 25.018894,
-    "Center_Lng": 121.536665,
+    "Landmark_Name": "明達館",
+    "Center_Lat": 25.017782,
+    "Center_Lng": 121.544235,
     "Status": "Active"
   },
   {
     "Landmark_id": 12,
-    "Landmark_Name": "共同教學館",
-    "Center_Lat": 25.01579,
-    "Center_Lng": 121.537593,
+    "Landmark_Name": "機械工程館",
+    "Center_Lat": 25.018573,
+    "Center_Lng": 121.539659,
     "Status": "Active"
   },
   {
     "Landmark_id": 13,
-    "Landmark_Name": "新生教學館",
-    "Center_Lat": 25.019735,
-    "Center_Lng": 121.538423,
+    "Landmark_Name": "植物標本館",
+    "Center_Lat": 25.016554,
+    "Center_Lng": 121.535096,
     "Status": "Active"
   },
   {
     "Landmark_id": 14,
-    "Landmark_Name": "社會科學院",
-    "Center_Lat": 25.020759,
-    "Center_Lng": 121.542308,
+    "Landmark_Name": "霖澤館",
+    "Center_Lat": 25.020532,
+    "Center_Lng": 121.543636,
     "Status": "Active"
   },
   {
     "Landmark_id": 15,
-    "Landmark_Name": "霖澤館",
-    "Center_Lat": 25.020551,
-    "Center_Lng": 121.543818,
+    "Landmark_Name": "(慶齡)工業研究中心",
+    "Center_Lat": 25.016833,
+    "Center_Lng": 121.543358,
     "Status": "Active"
   },
   {
     "Landmark_id": 16,
-    "Landmark_Name": "管理學院一號館",
-    "Center_Lat": 25.013929,
-    "Center_Lng": 121.538043,
+    "Landmark_Name": "一號館",
+    "Center_Lat": 25.016826,
+    "Center_Lng": 121.534619,
     "Status": "Active"
   },
   {
     "Landmark_id": 17,
-    "Landmark_Name": "女九宿舍",
-    "Center_Lat": 25.019618,
-    "Center_Lng": 121.539403,
+    "Landmark_Name": "三號館",
+    "Center_Lat": 25.016502,
+    "Center_Lng": 121.535737,
     "Status": "Active"
   },
   {
     "Landmark_id": 18,
-    "Landmark_Name": "綜合體育館",
-    "Center_Lat": 25.021608,
-    "Center_Lng": 121.535175,
+    "Landmark_Name": "中非大樓",
+    "Center_Lat": 25.018182,
+    "Center_Lng": 121.543509,
     "Status": "Active"
   },
   {
     "Landmark_id": 19,
-    "Landmark_Name": "明達館",
-    "Center_Lat": 25.017831,
-    "Center_Lng": 121.544355,
+    "Landmark_Name": "二號館",
+    "Center_Lat": 25.016854,
+    "Center_Lng": 121.535725,
     "Status": "Active"
   },
   {
     "Landmark_id": 20,
-    "Landmark_Name": "機械系館",
-    "Center_Lat": 25.019046,
-    "Center_Lng": 121.539588,
+    "Landmark_Name": "五號館",
+    "Center_Lat": 25.016495,
+    "Center_Lng": 121.537679,
     "Status": "Active"
   },
   {
     "Landmark_id": 21,
-    "Landmark_Name": "植物標本館",
-    "Center_Lat": 25.016466,
-    "Center_Lng": 121.535192,
+    "Landmark_Name": "人文館",
+    "Center_Lat": 25.017909,
+    "Center_Lng": 121.53418,
     "Status": "Active"
   },
   {
     "Landmark_id": 22,
-    "Landmark_Name": "行政大樓",
-    "Center_Lat": 25.01604,
-    "Center_Lng": 121.536787,
+    "Landmark_Name": "保健中心",
+    "Center_Lat": 25.016844,
+    "Center_Lng": 121.539694,
     "Status": "Active"
   },
   {
     "Landmark_id": 23,
-    "Landmark_Name": "文學院",
-    "Center_Lat": 25.017875,
-    "Center_Lng": 121.536763,
+    "Landmark_Name": "全球變遷中心",
+    "Center_Lat": 25.021395,
+    "Center_Lng": 121.536533,
     "Status": "Active"
   },
   {
     "Landmark_id": 24,
-    "Landmark_Name": "工學院綜合大樓",
-    "Center_Lat": 25.018969,
-    "Center_Lng": 121.540563,
+    "Landmark_Name": "共同教學館",
+    "Center_Lat": 25.015788,
+    "Center_Lng": 121.537712,
     "Status": "Active"
   },
   {
     "Landmark_id": 25,
-    "Landmark_Name": "博理館",
-    "Center_Lat": 25.019288,
-    "Center_Lng": 121.542271,
+    "Landmark_Name": "動物科學技術學系",
+    "Center_Lat": 25.01252,
+    "Center_Lng": 121.544215,
     "Status": "Active"
   },
   {
     "Landmark_id": 26,
-    "Landmark_Name": "天文數學館",
-    "Center_Lat": 25.021333,
-    "Center_Lng": 121.538206,
+    "Landmark_Name": "動物醫院",
+    "Center_Lat": 25.015532,
+    "Center_Lng": 121.543168,
     "Status": "Active"
   },
   {
     "Landmark_id": 27,
-    "Landmark_Name": "生命科學館",
-    "Center_Lat": 25.015415,
-    "Center_Lng": 121.538731,
+    "Landmark_Name": "化學工程系",
+    "Center_Lat": 25.018167,
+    "Center_Lng": 121.538207,
     "Status": "Active"
   },
   {
     "Landmark_id": 28,
-    "Landmark_Name": "男一舍",
-    "Center_Lat": 25.016444,
-    "Center_Lng": 121.544413,
+    "Landmark_Name": "化學系",
+    "Center_Lat": 25.019193,
+    "Center_Lng": 121.538007,
     "Status": "Active"
   },
   {
     "Landmark_id": 29,
-    "Landmark_Name": "大一女舍",
-    "Center_Lat": 25.015031,
-    "Center_Lng": 121.534865,
+    "Landmark_Name": "博理館",
+    "Center_Lat": 25.019184,
+    "Center_Lng": 121.542138,
     "Status": "Active"
   },
   {
     "Landmark_id": 30,
+    "Landmark_Name": "博雅教學館",
+    "Center_Lat": 25.018919,
+    "Center_Lng": 121.53653,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 31,
+    "Landmark_Name": "原子與分子科學研究所",
+    "Center_Lat": 25.018674,
+    "Center_Lng": 121.538287,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 32,
+    "Landmark_Name": "四號館",
+    "Center_Lat": 25.016878,
+    "Center_Lng": 121.53768,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 33,
+    "Landmark_Name": "國家發展所大樓",
+    "Center_Lat": 25.020167,
+    "Center_Lng": 121.542842,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 34,
+    "Landmark_Name": "國立臺灣大學工學博物館",
+    "Center_Lat": 25.018642,
+    "Center_Lng": 121.540187,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 35,
+    "Landmark_Name": "國青大樓",
+    "Center_Lat": 25.020241,
+    "Center_Lng": 121.544241,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 36,
+    "Landmark_Name": "園產品加工館",
+    "Center_Lat": 25.013514,
+    "Center_Lng": 121.539371,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 37,
+    "Landmark_Name": "園藝教學管理研究室",
+    "Center_Lat": 25.013613,
+    "Center_Lng": 121.546699,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 38,
+    "Landmark_Name": "圖書資訊館",
+    "Center_Lat": 25.017864,
+    "Center_Lng": 121.539309,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 39,
+    "Landmark_Name": "土木研究大樓",
+    "Center_Lat": 25.017956,
+    "Center_Lng": 121.547083,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 40,
+    "Landmark_Name": "土木系",
+    "Center_Lat": 25.017765,
+    "Center_Lng": 121.538215,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 41,
+    "Landmark_Name": "地理系館",
+    "Center_Lat": 25.015053,
+    "Center_Lng": 121.53821,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 42,
+    "Landmark_Name": "地質科學系",
+    "Center_Lat": 25.014945,
+    "Center_Lng": 121.537081,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 43,
+    "Landmark_Name": "外語教學暨資源中心",
+    "Center_Lat": 25.020445,
+    "Center_Lng": 121.540123,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 44,
+    "Landmark_Name": "多功能生活廳",
+    "Center_Lat": 25.013431,
+    "Center_Lng": 121.538398,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 45,
+    "Landmark_Name": "大一女舍",
+    "Center_Lat": 25.015127,
+    "Center_Lng": 121.534805,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 46,
+    "Landmark_Name": "大氣科學系",
+    "Center_Lat": 25.014771,
+    "Center_Lng": 121.538927,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 47,
+    "Landmark_Name": "天文數學館",
+    "Center_Lat": 25.021377,
+    "Center_Lng": 121.538121,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 48,
+    "Landmark_Name": "太子學舍-長興舍區",
+    "Center_Lat": 25.017242,
+    "Center_Lng": 121.545956,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 49,
+    "Landmark_Name": "女一舍",
+    "Center_Lat": 25.016345,
+    "Center_Lng": 121.534413,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 50,
+    "Landmark_Name": "女三舍",
+    "Center_Lat": 25.016005,
+    "Center_Lng": 121.53441,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 51,
+    "Landmark_Name": "女九舍",
+    "Center_Lat": 25.019644,
+    "Center_Lng": 121.539288,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 52,
+    "Landmark_Name": "女九餐廳",
+    "Center_Lat": 25.019439,
+    "Center_Lng": 121.539344,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 53,
+    "Landmark_Name": "女二舍",
+    "Center_Lat": 25.015704,
+    "Center_Lng": 121.534403,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 54,
+    "Landmark_Name": "女五舍",
+    "Center_Lat": 25.015834,
+    "Center_Lng": 121.535289,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 55,
+    "Landmark_Name": "女八舍",
+    "Center_Lat": 25.020006,
+    "Center_Lng": 121.539287,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 56,
+    "Landmark_Name": "學新館",
+    "Center_Lat": 25.018937,
+    "Center_Lng": 121.543596,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 57,
+    "Landmark_Name": "尊賢館",
+    "Center_Lat": 25.013427,
+    "Center_Lng": 121.536278,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 58,
     "Landmark_Name": "小小福",
-    "Center_Lat": 25.015447,
-    "Center_Lng": 121.537098,
+    "Center_Lat": 25.015459,
+    "Center_Lng": 121.537026,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 59,
+    "Landmark_Name": "展書樓",
+    "Center_Lat": 25.014817,
+    "Center_Lng": 121.536503,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 60,
+    "Landmark_Name": "工學院綜合大樓",
+    "Center_Lat": 25.018951,
+    "Center_Lng": 121.540712,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 61,
+    "Landmark_Name": "工程科學及海洋工程學系",
+    "Center_Lat": 25.017155,
+    "Center_Lng": 121.542608,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 62,
+    "Landmark_Name": "建築與城鄉研究所(公館)",
+    "Center_Lat": 25.012214,
+    "Center_Lng": 121.537223,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 63,
+    "Landmark_Name": "心理系北館",
+    "Center_Lat": 25.020056,
+    "Center_Lng": 121.540123,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 64,
+    "Landmark_Name": "心理系南館",
+    "Center_Lat": 25.019559,
+    "Center_Lng": 121.540109,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 65,
+    "Landmark_Name": "思亮館",
+    "Center_Lat": 25.02094,
+    "Center_Lng": 121.538655,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 66,
+    "Landmark_Name": "應用力學館",
+    "Center_Lat": 25.019708,
+    "Center_Lng": 121.540717,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 67,
+    "Landmark_Name": "推廣教育大樓一號館",
+    "Center_Lat": 25.011946,
+    "Center_Lng": 121.537047,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 68,
+    "Landmark_Name": "數學研究中心",
+    "Center_Lat": 25.020072,
+    "Center_Lng": 121.538415,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 69,
+    "Landmark_Name": "數學館",
+    "Center_Lat": 25.020346,
+    "Center_Lng": 121.53837,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 70,
+    "Landmark_Name": "文學院",
+    "Center_Lat": 25.017737,
+    "Center_Lng": 121.536696,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 71,
+    "Landmark_Name": "文學院研究大樓",
+    "Center_Lat": 25.018033,
+    "Center_Lng": 121.536015,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 72,
+    "Landmark_Name": "新月台",
+    "Center_Lat": 25.018734,
+    "Center_Lng": 121.533905,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 73,
+    "Landmark_Name": "新生教學館",
+    "Center_Lat": 25.019726,
+    "Center_Lng": 121.538325,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 74,
+    "Landmark_Name": "新聞研究所",
+    "Center_Lat": 25.019443,
+    "Center_Lng": 121.542806,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 75,
+    "Landmark_Name": "昆蟲館",
+    "Center_Lat": 25.011213,
+    "Center_Lng": 121.540577,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 76,
+    "Landmark_Name": "望樂樓",
+    "Center_Lat": 25.015152,
+    "Center_Lng": 121.536254,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 77,
+    "Landmark_Name": "林產館",
+    "Center_Lat": 25.016676,
+    "Center_Lng": 121.539694,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 78,
+    "Landmark_Name": "森林環境暨資源學系",
+    "Center_Lat": 25.016892,
+    "Center_Lng": 121.539119,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 79,
+    "Landmark_Name": "樂學館",
+    "Center_Lat": 25.018083,
+    "Center_Lng": 121.535227,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 80,
+    "Landmark_Name": "機械系館/宗倬章館",
+    "Center_Lat": 25.018938,
+    "Center_Lng": 121.539394,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 81,
+    "Landmark_Name": "次震宇宙館",
+    "Center_Lat": 25.021796,
+    "Center_Lng": 121.537401,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 82,
+    "Landmark_Name": "氣象館",
+    "Center_Lat": 25.015002,
+    "Center_Lng": 121.538647,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 83,
+    "Landmark_Name": "水工試驗所",
+    "Center_Lat": 25.016354,
+    "Center_Lng": 121.53916,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 84,
+    "Landmark_Name": "永齡生醫工程館",
+    "Center_Lat": 25.013463,
+    "Center_Lng": 121.547241,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 85,
+    "Landmark_Name": "浩瀚樓",
+    "Center_Lat": 25.014857,
+    "Center_Lng": 121.538412,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 86,
+    "Landmark_Name": "海洋研究所",
+    "Center_Lat": 25.0213,
+    "Center_Lng": 121.537056,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 87,
+    "Landmark_Name": "游泳池",
+    "Center_Lat": 25.020662,
+    "Center_Lng": 121.53633,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 88,
+    "Landmark_Name": "漁業科學館",
+    "Center_Lat": 25.020572,
+    "Center_Lng": 121.539373,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 89,
+    "Landmark_Name": "物理學系/ 凝態科學研究中心",
+    "Center_Lat": 25.021719,
+    "Center_Lng": 121.536413,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 90,
+    "Landmark_Name": "獸醫系三館",
+    "Center_Lat": 25.01821,
+    "Center_Lng": 121.542248,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 91,
+    "Landmark_Name": "獸醫館",
+    "Center_Lat": 25.018215,
+    "Center_Lng": 121.541732,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 92,
+    "Landmark_Name": "環境研究大樓",
+    "Center_Lat": 25.011914,
+    "Center_Lng": 121.544652,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 93,
+    "Landmark_Name": "生化科學研究所",
+    "Center_Lat": 25.019351,
+    "Center_Lng": 121.538629,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 94,
+    "Landmark_Name": "生命科學館",
+    "Center_Lat": 25.015394,
+    "Center_Lng": 121.538679,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 95,
+    "Landmark_Name": "男一舍",
+    "Center_Lat": 25.016462,
+    "Center_Lng": 121.544458,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 96,
+    "Landmark_Name": "男七舍",
+    "Center_Lat": 25.014955,
+    "Center_Lng": 121.546848,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 97,
+    "Landmark_Name": "男三舍",
+    "Center_Lat": 25.015827,
+    "Center_Lng": 121.545401,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 98,
+    "Landmark_Name": "男五舍",
+    "Center_Lat": 25.015544,
+    "Center_Lng": 121.544861,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 99,
+    "Landmark_Name": "男八舍",
+    "Center_Lat": 25.017156,
+    "Center_Lng": 121.545154,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 100,
+    "Landmark_Name": "男六舍",
+    "Center_Lat": 25.016704,
+    "Center_Lng": 121.545443,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 101,
+    "Landmark_Name": "知武館",
+    "Center_Lat": 25.018319,
+    "Center_Lng": 121.542694,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 102,
+    "Landmark_Name": "研一舍",
+    "Center_Lat": 25.014966,
+    "Center_Lng": 121.535657,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 103,
+    "Landmark_Name": "社會及社工館",
+    "Center_Lat": 25.020186,
+    "Center_Lng": 121.541315,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 104,
+    "Landmark_Name": "社會科學院",
+    "Center_Lat": 25.020585,
+    "Center_Lng": 121.542167,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 105,
+    "Landmark_Name": "禮賢樓",
+    "Center_Lat": 25.014541,
+    "Center_Lng": 121.537882,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 106,
+    "Landmark_Name": "管理學院一號館",
+    "Center_Lat": 25.013861,
+    "Center_Lng": 121.537919,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 107,
+    "Landmark_Name": "管理學院二號館",
+    "Center_Lat": 25.013181,
+    "Center_Lng": 121.536781,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 108,
+    "Landmark_Name": "管理學院教研館",
+    "Center_Lat": 25.01318,
+    "Center_Lng": 121.538945,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 109,
+    "Landmark_Name": "納環館",
+    "Center_Lat": 25.017497,
+    "Center_Lng": 121.543594,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 110,
+    "Landmark_Name": "綜合教學館",
+    "Center_Lat": 25.018227,
+    "Center_Lng": 121.539491,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 111,
+    "Landmark_Name": "綜合體育館",
+    "Center_Lat": 25.021635,
+    "Center_Lng": 121.535191,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 112,
+    "Landmark_Name": "綠房子",
+    "Center_Lat": 25.015126,
+    "Center_Lng": 121.541147,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 113,
+    "Landmark_Name": "臺大癌醫中心",
+    "Center_Lat": 25.01461,
+    "Center_Lng": 121.544452,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 114,
+    "Landmark_Name": "舊圖書館",
+    "Center_Lat": 25.017568,
+    "Center_Lng": 121.535225,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 115,
+    "Landmark_Name": "航空測量館",
+    "Center_Lat": 25.016514,
+    "Center_Lng": 121.539702,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 116,
+    "Landmark_Name": "花卉館",
+    "Center_Lat": 25.016627,
+    "Center_Lng": 121.538514,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 117,
+    "Landmark_Name": "萬才館",
+    "Center_Lat": 25.019928,
+    "Center_Lng": 121.544826,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 118,
+    "Landmark_Name": "行政大樓",
+    "Center_Lat": 25.016104,
+    "Center_Lng": 121.536678,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 119,
+    "Landmark_Name": "語文大樓",
+    "Center_Lat": 25.020598,
+    "Center_Lng": 121.540685,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 120,
+    "Landmark_Name": "資訊工程德田館",
+    "Center_Lat": 25.019429,
+    "Center_Lng": 121.541503,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 121,
+    "Landmark_Name": "農化新館 / 敬賢樓",
+    "Center_Lat": 25.016163,
+    "Center_Lng": 121.535915,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 122,
+    "Landmark_Name": "農業綜合大樓",
+    "Center_Lat": 25.016215,
+    "Center_Lng": 121.537691,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 123,
+    "Landmark_Name": "農業陳列館",
+    "Center_Lat": 25.018112,
+    "Center_Lng": 121.534176,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 124,
+    "Landmark_Name": "農藝館",
+    "Center_Lat": 25.018257,
+    "Center_Lng": 121.540673,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 125,
+    "Landmark_Name": "造園館",
+    "Center_Lat": 25.013972,
+    "Center_Lng": 121.539922,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 126,
+    "Landmark_Name": "鄭江樓",
+    "Center_Lat": 25.01888,
+    "Center_Lng": 121.542867,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 127,
+    "Landmark_Name": "雅頌坊",
+    "Center_Lat": 25.013795,
+    "Center_Lng": 121.538651,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 128,
+    "Landmark_Name": "電子顯微鏡館",
+    "Center_Lat": 25.016318,
+    "Center_Lng": 121.535768,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 129,
+    "Landmark_Name": "電機一館",
+    "Center_Lat": 25.019035,
+    "Center_Lng": 121.538585,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 130,
+    "Landmark_Name": "電機二館",
+    "Center_Lat": 25.018777,
+    "Center_Lng": 121.541832,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 131,
+    "Landmark_Name": "食品研發大樓",
+    "Center_Lat": 25.01388,
+    "Center_Lng": 121.539266,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 132,
+    "Landmark_Name": "食品科技館",
+    "Center_Lat": 25.014035,
+    "Center_Lng": 121.538981,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 133,
+    "Landmark_Name": "鹿鳴堂",
+    "Center_Lat": 25.015096,
+    "Center_Lng": 121.537375,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 134,
+    "Landmark_Name": "捷運公館站(出口2)",
+    "Center_Lat": 25.014582,
+    "Center_Lng": 121.53495,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 135,
+    "Landmark_Name": "捷運公館站(出口3)",
+    "Center_Lat": 25.015376,
+    "Center_Lng": 121.534089,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 136,
+    "Landmark_Name": "傅鐘",
+    "Center_Lat": 25.017039,
+    "Center_Lng": 121.536768,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 137,
+    "Landmark_Name": "鹿鳴廣場",
+    "Center_Lat": 25.015241,
+    "Center_Lng": 121.538014,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 138,
+    "Landmark_Name": "黑森林",
+    "Center_Lat": 25.019599,
+    "Center_Lng": 121.543773,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 139,
+    "Landmark_Name": "四號館車棚",
+    "Center_Lat": 25.016807,
+    "Center_Lng": 121.538086,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 140,
+    "Landmark_Name": "第五車棚",
+    "Center_Lat": 25.017967,
+    "Center_Lng": 121.537945,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 141,
+    "Landmark_Name": "第七車棚",
+    "Center_Lat": 25.020162,
+    "Center_Lng": 121.538229,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 142,
+    "Landmark_Name": "第八車棚",
+    "Center_Lat": 25.018058,
+    "Center_Lng": 121.537439,
+    "Status": "Active"
+  },
+  {
+    "Landmark_id": 143,
+    "Landmark_Name": "辜振甫先生紀念圖書館",
+    "Center_Lat": 25.020413,
+    "Center_Lng": 121.5423,
     "Status": "Active"
   }
 ]
