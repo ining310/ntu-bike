@@ -1,5 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { decryptLockPassword, tokenHash, verifyPassword } from './security.mjs'
+import { listDepartments, lookupUserName, register } from './accounts.mjs'
+import { createBike, getBikeDetail, getSlotForEdit, listMyBikes, updateBike } from './bikes.mjs'
+import { clearanceAlerts, leaderboard, listLandmarks, myClearanceAlerts } from './catalog.mjs'
+import { closeSlot, updateSlot } from './slots.mjs'
+import { adminListReports, createReport, listMyReports, reportPhoto, resolveReport } from './reports.mjs'
+import * as admin from './admin.mjs'
 import {
   ApiError, activeRental, borrow, createSlot, getRental, getSlot, getSlotPhoto, listSlots, notFound, profile, queryPosition,
   rate, rentalHistory, returnBike, returnPhoto, reviews,
@@ -22,8 +28,15 @@ async function sessionUser(db, request) {
   if (!token) return null
   const { rows } = await db.query(`SELECT u.user_id
     FROM app_session s JOIN app_user u USING (user_id)
-    WHERE s.token_hash = $1 AND s.expires_at > statement_timestamp() AND u.status = 'Active'`, [tokenHash(token)])
+    WHERE s.token_hash = $1 AND s.expires_at > app_now() AND u.status = 'Active'`, [tokenHash(token)])
   return rows[0]?.user_id ?? null
+}
+
+async function requireAdmin(db, request) {
+  const userId = await requireUser(db, request)
+  const { rows } = await db.query("SELECT 1 FROM app_user WHERE user_id = $1 AND role = 'Admin'", [userId])
+  if (!rows[0]) throw new ApiError(403, 'FORBIDDEN', '無此權限')
+  return userId
 }
 
 async function requireUser(db, request) {
@@ -68,24 +81,28 @@ function parseId(input) {
   return value
 }
 
+async function startSession(db, request, response, userId) {
+  const token = randomBytes(32).toString('hex')
+  const previousToken = getToken(request)
+  await db.query('DELETE FROM app_session WHERE expires_at <= app_now() OR token_hash = $1',
+    [previousToken ? tokenHash(previousToken) : null])
+  await db.query(`INSERT INTO app_session (token_hash, user_id, expires_at)
+    VALUES ($1, $2, app_now() + $3 * INTERVAL '1 second')`, [tokenHash(token), userId, sessionSeconds])
+  cookie(response, token, sessionSeconds)
+  json(response, 200, await profile(db, userId))
+}
+
 async function login(db, request, response) {
   const { userId, password } = await readBody(request)
   const invalid = new ApiError(401, 'INVALID_CREDENTIALS', '學號或密碼不正確')
   if (typeof userId !== 'string' || userId.trim().length > 20 || typeof password !== 'string' || password.length > 256) {
     throw invalid
   }
-  const id = userId.trim()
-  const { rows } = await db.query(`SELECT user_id, password_hash FROM app_user
-    WHERE user_id = $1 AND status = 'Active'`, [id])
+  const { rows } = await db.query(`SELECT user_id, password_hash, status FROM app_user
+    WHERE lower(user_id) = lower($1)`, [userId.trim()])
   if (!rows[0] || !await verifyPassword(password, rows[0].password_hash)) throw invalid
-  const token = randomBytes(32).toString('hex')
-  const previousToken = getToken(request)
-  await db.query('DELETE FROM app_session WHERE expires_at <= statement_timestamp() OR token_hash = $1',
-    [previousToken ? tokenHash(previousToken) : null])
-  await db.query(`INSERT INTO app_session (token_hash, user_id, expires_at)
-    VALUES ($1, $2, statement_timestamp() + $3 * INTERVAL '1 second')`, [tokenHash(token), id, sessionSeconds])
-  cookie(response, token, sessionSeconds)
-  json(response, 200, await profile(db, id))
+  if (rows[0].status !== 'Active') throw new ApiError(403, 'SUSPENDED', '此帳號已停權，如有疑問請聯絡業務經營團隊')
+  await startSession(db, request, response, rows[0].user_id)
 }
 
 async function lockPassword(db, rentalId, userId) {
@@ -99,7 +116,8 @@ async function lockPassword(db, rentalId, userId) {
   return decryptLockPassword(rows[0].lock_password_encrypted)
 }
 
-export function createApiHandler(db) {
+export function createApiHandler(db, ybike) {
+  let lastSweep = 0
   const routes = [
     ['POST', /^\/api\/auth\/login$/, (request, response) => login(db, request, response)],
     ['POST', /^\/api\/auth\/logout$/, async (request, response) => {
@@ -160,13 +178,112 @@ export function createApiHandler(db) {
       if (role !== 'Owner' && role !== 'Borrower') throw new ApiError(400, 'INVALID', '評價角色不正確')
       json(response, 200, await reviews(db, id, role))
     }],
+    ['POST', /^\/api\/auth\/register$/, async (request, response) => {
+      const userId = await register(db, await readBody(request))
+      await startSession(db, request, response, userId)
+    }],
+    ['GET', /^\/api\/departments$/, async (_request, response) => json(response, 200, await listDepartments(db))],
+    ['GET', /^\/api\/landmarks$/, async (request, response, url) => {
+      const wantDeleted = url.searchParams.get('includeDeleted') === '1'
+      const isAdmin = wantDeleted && await sessionUser(db, request).then((id) => id && db.query(
+        "SELECT 1 FROM app_user WHERE user_id = $1 AND role = 'Admin'", [id]).then((r) => r.rowCount > 0))
+      json(response, 200, await listLandmarks(db, Boolean(isAdmin)))
+    }],
+    ['GET', /^\/api\/landmarks\/(\d+)\/clearance-alerts$/, async (_request, response, _url, id) => {
+      json(response, 200, await clearanceAlerts(db, parseId(id)))
+    }],
+    ['GET', /^\/api\/clearance-alerts$/, async (request, response) => {
+      json(response, 200, await myClearanceAlerts(db, await requireUser(db, request)))
+    }],
+    ['GET', /^\/api\/lookup\/user-name$/, async (request, response, url) => {
+      await requireUser(db, request)
+      json(response, 200, await lookupUserName(db, url.searchParams.get('userId')))
+    }],
+    ['GET', /^\/api\/bikes$/, async (request, response) => json(response, 200, await listMyBikes(db, await requireUser(db, request)))],
+    ['POST', /^\/api\/bikes$/, async (request, response) => {
+      json(response, 201, await createBike(db, await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/bikes\/(\d+)$/, async (request, response, _url, id) => {
+      json(response, 200, await getBikeDetail(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['PATCH', /^\/api\/bikes\/(\d+)$/, async (request, response, _url, id) => {
+      json(response, 200, await updateBike(db, parseId(id), await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/slots\/(\d+)\/edit$/, async (request, response, _url, id) => {
+      json(response, 200, await getSlotForEdit(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['PATCH', /^\/api\/slots\/(\d+)$/, async (request, response, _url, id) => {
+      json(response, 200, await updateSlot(db, parseId(id), await requireUser(db, request), await readBody(request)))
+    }],
+    ['POST', /^\/api\/slots\/(\d+)\/close$/, async (request, response, _url, id) => {
+      await closeSlot(db, parseId(id), await requireUser(db, request))
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/stations$/, async (_request, response) => json(response, 200, await ybike.stations())],
+    ['POST', /^\/api\/reports$/, async (request, response) => {
+      json(response, 201, await createReport(db, await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/reports$/, async (request, response) => json(response, 200, await listMyReports(db, await requireUser(db, request)))],
+    ['GET', /^\/api\/reports\/(\d+)\/photo$/, async (request, response, _url, id) => {
+      const userId = await requireUser(db, request)
+      const { rows } = await db.query("SELECT 1 FROM app_user WHERE user_id = $1 AND role = 'Admin'", [userId])
+      jpeg(response, await reportPhoto(db, parseId(id), userId, rows.length > 0))
+    }],
+    ['GET', /^\/api\/leaderboard$/, async (_request, response, url) => {
+      json(response, 200, await leaderboard(db, url.searchParams.get('kind')))
+    }],
+    ['GET', /^\/api\/admin\/reports$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await adminListReports(db))
+    }],
+    ['POST', /^\/api\/admin\/reports\/(\d+)\/resolve$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await resolveReport(db, parseId(id), (await readBody(request)).result)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/users$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.listUsers(db))
+    }],
+    ['POST', /^\/api\/admin\/users\/([a-z0-9-]{1,20})\/suspend$/i, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.suspendUser(db, id)
+      json(response, 200, null)
+    }],
+    ['POST', /^\/api\/admin\/landmarks$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.saveLandmark(db, await readBody(request)))
+    }],
+    ['POST', /^\/api\/admin\/landmarks\/(\d+)\/status$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.setLandmarkStatus(db, parseId(id), (await readBody(request)).status)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/schedules$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.listSchedules(db))
+    }],
+    ['POST', /^\/api\/admin\/schedules$/, async (request, response) => {
+      await requireAdmin(db, request)
+      await admin.saveSchedule(db, await readBody(request))
+      json(response, 200, null)
+    }],
+    ['POST', /^\/api\/admin\/schedules\/(\d+)\/status$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.setScheduleStatus(db, parseId(id), (await readBody(request)).status)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/health$/, async (_request, response) => {
+      await db.query('SELECT 1')
+      json(response, 200, { ok: true })
+    }],
   ]
 
   return async (request, response) => {
     response.setHeader('Cache-Control', 'no-store')
     response.setHeader('X-Content-Type-Options', 'nosniff')
     try {
-      if (request.method === 'POST') {
+      if (request.method === 'POST' || request.method === 'PATCH') {
         if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) {
           throw new ApiError(415, 'INVALID', '請使用 JSON 格式')
         }
@@ -174,6 +291,10 @@ export function createApiHandler(db) {
         if (origin && origin !== `http://${host}` && origin !== `https://${host}`) {
           throw new ApiError(403, 'FORBIDDEN', '請由系統網站發出請求')
         }
+      }
+      if (Date.now() - lastSweep > 3000) {
+        lastSweep = Date.now()
+        await db.query('SELECT sweep_slots()')
       }
       const url = new URL(request.url, 'http://local.invalid')
       for (const [method, pattern, handler] of routes) {
