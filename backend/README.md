@@ -4,14 +4,16 @@
 
 ```sh
 createdb ntu_bike_dev
-psql -X -v ON_ERROR_STOP=1 -d ntu_bike_dev -f backend/migrations/001_rental_tables.sql
-psql -X -v ON_ERROR_STOP=1 -d ntu_bike_dev -f backend/migrations/002_borrow_slot.sql
-psql -X -v ON_ERROR_STOP=1 -d ntu_bike_dev -f backend/migrations/003_http_rental_flow.sql
-psql -X -v ON_ERROR_STOP=1 -d ntu_bike_dev -f backend/migrations/004_slot_photo.sql
+export NTUBIKE_DATABASE_URL=postgresql://localhost/ntu_bike_dev
+node backend/dev/migrate.mjs          # 依序套用 migrations/*.sql（001–005），已套用的略過
 psql -X -v ON_ERROR_STOP=1 -d ntu_bike_dev -f backend/dev/seed_borrow.sql
 ```
 
-若資料庫已套用前三個 migration，執行第四個 migration 即可啟用上架照片的儲存。
+完整的資料集（12 張表）與其餘 API 的資料請改用專案根目錄的 `npm run db:setup`（見根目錄 README），
+它會產生資料集、套用 migration 並載入資料庫，不需要這份最小示範資料。
+`005_full_api.sql` 新增檢舉、淨空排程、YouBike、逾期處理 `sweep_slots()`，以及應用程式時鐘 `app_now()`；
+所有 API 與借車函式都用 `app_now()` 取代 `clock_timestamp()`，預設等於系統時間，
+展示時可用 `ALTER DATABASE ... SET app.clock_offset = '10 hours'` 平移。完整 API 清單見 `docs/api_contract.md`。
 
 對照提案，`USER` 表在 PostgreSQL 使用 `app_user`，避免保留字。租借及時段以 `timestamptz` 儲存，營運時間一律依 `Asia/Taipei` 判定。
 

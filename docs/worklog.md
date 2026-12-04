@@ -39,3 +39,12 @@
 - 新增檔案：`data/fetch_ntu_landmarks.py`、`data/ntu_landmarks.json`。
   - 呼叫 OpenStreetMap Overpass API（`out center;`）抓取台大校本部範圍內具中文名稱之館舍與地標座標，篩選 30 個代表性地標寫入 `data/ntu_landmarks.json`（保留 `src/api/seed.ts` 既有 10 個地標，並涵蓋主要教學館舍、熱門地標與企劃書淨空排程提及之明達館、機械系館、植物標本館）。
 - 新增 `docs/integration_plan.md`：資料集進資料庫、補齊 API、前後端整合的計畫；YouBike 歷史改用真實 availability 檔 10/20 白天資料進 MongoDB（10/23 資料凍結不用）。
+
+## 2026-12-04
+- 開 `feat/integration`：資料集進資料庫、補齊 API、前後端串接。決定沿用 Node http + pg；NoSQL 用 MongoDB 存 YouBike 歷史（未設定則備援 PostgreSQL）。
+- 資料產生器重寫為一致的歷史資料（租借落在時段內、無重疊、不借自己的車、檢舉對應真實租借），輸出 CSV 到 `data/generated/`，移除 pandas 相依；YouBike 歷史改用真實的 2026-10-20 白天快照（145,476 筆）。
+- 後端：migration 005（clearance_schedule、report、ybike_station、ybike_history、`sweep_slots`、`app_now`）；新增帳號、單車、時段修改與結束、地標與淨空、檢舉、榜單、後台、YouBike 共 29 條路由（含健康檢查），連同原有共 45 條（見 `docs/api_contract.md`）。
+- 載入器 `backend/dev/load-dataset.mjs`、migration 執行器、端對端檢查 `backend/dev/smoke-test.mjs`（39 項，含兩會話搶車）。
+- 前端：`src/api/http.ts` 與 `VITE_API=http` 切換；停放需求與搜尋紀錄抽成 `parking.ts`、`recent.ts`；Vite 將 `/api` 轉到後端。以 Playwright 驗證登入、探索、借車、解鎖、還車、評價、新增單車、開放與修改與結束時段、檢舉、後台頁面無主控台錯誤，兩個瀏覽器同時借同一台車只有一人成功。
+- README 補單機執行步驟與併行展示步驟；新增 `data/README.md`、`docs/api_contract.md`。
+

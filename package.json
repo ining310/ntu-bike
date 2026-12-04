@@ -10,7 +10,9 @@
     "dev:http": "VITE_API=http vite --host",
     "api": "npm --prefix backend start",
     "db:load": "node backend/dev/load-dataset.mjs",
-    "data:generate": "python3 data/data_generate.py"
+    "data:generate": "python3 data/data_generate.py",
+    "db:migrate": "node backend/dev/migrate.mjs",
+    "db:setup": "npm run data:generate && npm run db:migrate && npm run db:load"
   },
   "dependencies": {
     "@types/leaflet.markercluster": "^1.5.6",

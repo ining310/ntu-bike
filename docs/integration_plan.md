@@ -3,7 +3,15 @@
 目標：資料集進 PostgreSQL、補齊缺的 API、前後端一起在單機跑起來，並能展示兩個前端同時搶車。
 截止：12/14 23:59 繳交，12/16 展示。
 
-## 現況
+## 完成狀態（2026-12-04，分支 `feat/integration`，尚未合併）
+
+- 階段 0：資料產生器已改為一致的歷史資料（不需等同學修；改動見 commit，建議請資料生成同學 review）。
+- 階段 1–2：migration 005 與載入器完成，12 張表載入成功（RENTAL 10,000、YBIKE_HISTORY 145,476 筆在 MongoDB）。
+- 階段 3：缺的 API 全部補齊（見 `docs/api_contract.md`），`backend/dev/smoke-test.mjs` 39 項通過。
+- 階段 4：`src/api/http.ts` 與 `VITE_API=http`；以 Playwright 在真後端上驗證主要畫面與流程。
+- 階段 5：README 補單機步驟與併行展示步驟。未做：`docker compose`（開發環境無 Docker）；本機尚未在 Windows／macOS 上試跑安裝步驟。
+
+## 現況（整合前）
 
 - 後端（`main`）：Node http + pg，6 張表（department、app_user、bike、bike_feature、landmark、available_slot、rental、rating 加 app_session、rental_photo、slot_photo），16 條路由，涵蓋登入、時段查詢與建立、借還車、鎖密碼、評價、使用者資料。
 - 前端：`src/api/` 有 47 個函式，全部走 mock（`impl.ts`）。
