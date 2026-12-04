@@ -17,12 +17,13 @@ npm run build    # 型別檢查與正式建置
 
 ### 前端、後端、資料庫一起跑（單機）
 需要 PostgreSQL 14 以上、Python 3.8 以上（產生資料集，不需額外套件）；MongoDB 為**必要**（YouBike 歷史快照與借車搜尋紀錄存放處，未設定或連不上時後端不會啟動）。
+資料庫的安裝與啟動、用 pgAdmin 或 Compass 檢查資料表內容，見 [`docs/local_setup.md`](docs/local_setup.md)。
 
 ```bash
 npm install && npm --prefix backend ci
 
 createdb ntu_bike
-export NTUBIKE_DATABASE_URL=postgresql://localhost/ntu_bike
+export NTUBIKE_DATABASE_URL=postgresql://localhost/ntu_bike   # Linux 需帳密時：postgresql://使用者:密碼@localhost/ntu_bike
 export NTUBIKE_LOCK_KEY="$(openssl rand -hex 32)"      # 加密大鎖密碼用；重啟時沿用同一把
 export NTUBIKE_MONGODB_URL=mongodb://127.0.0.1:27017   # 必要
 
@@ -56,5 +57,5 @@ npm run dev:http     # 另開終端機：前端連線真實後端
 - `backend/`：Node.js HTTP API、PostgreSQL migration、資料載入器與檢查腳本。
 - `data/`：資料集產生器、台大地標與 YouBike 資料（說明見 `data/README.md`）。
 - `src/pages/`、`src/components/`：畫面與元件。
-- `docs/screens_and_navigation.md`：畫面分工與決策；`docs/api_contract.md`：API 清單；`docs/integration_plan.md`：整合計畫；`docs/worklog.md`：工作紀錄。
+- `docs/screens_and_navigation.md`：畫面分工與決策；`docs/local_setup.md`：本機執行與檢查資料；`docs/api_contract.md`：API 清單；`docs/integration_plan.md`：整合計畫；`docs/worklog.md`：工作紀錄。
 - `ref/`：計畫書與課程說明。
