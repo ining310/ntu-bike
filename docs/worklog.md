@@ -60,3 +60,4 @@
 - README 補單機執行步驟與併行展示步驟；新增 `data/README.md`、`docs/api_contract.md`。
 - 新增技術文件 `docs/technical_document.md`：架構、資料庫設計、併行控制、API 與安全、NoSQL、資料集、前端架構、規則對照與已知限制。
 - MongoDB 改為必要元件（移除 PostgreSQL 備援與 `ybike_history` 表）：借車搜尋紀錄改存 MongoDB（`search_history`，`/api/searches`，每人最近 5 筆，換裝置仍在）；`NTUBIKE_MONGODB_URL` 未設定或連不上時後端與載入器直接報錯。端對端檢查增為 43 項。
+- 單車詳情移除「取車後可查看上一棒還車照片」與「免費互助，不涉及金錢」兩列說明。
