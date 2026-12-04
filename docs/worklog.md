@@ -30,3 +30,22 @@
 - 開放借用：單車選擇（單台顯示、多台可選，不能開放者變淡並寫原因）、地圖預覽、地標選單與淨空提醒、歸還時間（± 30 分鐘與快選）、還車範圍、照片；新增「調整位置」全螢幕步驟（離散熱力格、07:00–22:00 時間滑桿、前三名與預估被借機率）。移除不再使用的 `SlotCard`。
 - 其餘頁面對齊新版：我的單車卡片改用 `BikeArt` 縮圖，未開放的單車直接有「開放借用」按鈕；紀錄卡片加單車縮圖；新增單車加即時預覽。車輛詳情、評價、榮譽榜、登入、註冊、借用中、還車、帳號、檢舉與後台原本已符合設計稿，未再改動。
 - 介面調整：我的單車頁「開放借用」改為未開放單車卡片內的外框按鈕（本頁無實心按鈕），新增單車改為清單末的虛線卡片，縮圖加內距與圓角；地圖「最快取車」卡片副標分兩行，避免「換車中等」斷行；地圖版權標示改貼在底部面板上緣（`--sheet-h`）；開放借用的歸還時間標題在預設營運結束時不再重複寫「最晚 22:00」。
+- 修改檔案：`data/data_generate.py`。
+  - 學號格式：修正 `USER.User_id` 為台大學士班標準 9 碼（`B` + 2 碼入學年 `11`–`15` + 對應 `ntu_departments_only_bachelor.json` 的 3 碼系所代碼 + 3 碼流水號，分組系所首碼對應組別碼），全數去重並保留既有 4 位組員 Admin 帳號。
+  - 約束與重現性：`REPORT.Report_Type` 由 `'Password Leak'` 修正為資料字典規定之 `'Password_Leak'`；加入 `random.seed(42)` 確保結果可重現。
+  - 地標與距離約束：`LANDMARK` 改由 `data/ntu_landmarks.json` 載入真實台大校本部地標；`AVAILABLE_SLOT.Allowed_Radius` 依計畫書調整為 `10–500` 公尺（每 10 公尺為單位）；`Init_Lat`／`Init_Lng` 改於對應地標周邊 50 公尺內均勻取點（不再與 `Allowed_Radius` 綁定）；`RENTAL` 已歸還紀錄之 `Return_Lat`／`Return_Lng` 改嚴格落在所屬時段 `Init_Lat`／`Init_Lng` 的 `Allowed_Radius` 公尺內，且所有座標均驗證位於台大校本部邊界（對齊 `src/lib/config.ts` `CAMPUS_BOUNDS`）。
+  - 待後續處理：時間區間重疊、跨表狀態衝突與資料真實度調整。
+- 新增檔案：`data/fetch_ntu_landmarks.py`、`data/ntu_landmarks.json`。
+  - 呼叫 OpenStreetMap Overpass API（`out center;`）抓取台大校本部範圍內具中文名稱之館舍與地標座標，篩選 30 個代表性地標寫入 `data/ntu_landmarks.json`（保留 `src/api/seed.ts` 既有 10 個地標，並涵蓋主要教學館舍、熱門地標與企劃書淨空排程提及之明達館、機械系館、植物標本館）。
+
+## 2026-12-04
+- 合併遠端 `origin/main` 最新後端 PostgreSQL migration 進度至 `feat/data-generation`。
+- 修改 `data/data_generate.py` 對齊後端 PostgreSQL Schema 與跨表一致性（維持單一 SQL 輸出與既有密碼佔位格式）：
+  - 表名對齊：將 `USER` 改為 `app_user`（對應後端 `001_rental_tables.sql`）。
+  - 併行與唯一約束：產生 `RENTAL` 時同步控管 `active_slots_for_rentals` 與 `active_borrowers`，確保同一開放時段與同一借車者各自最多僅有一筆 `Ongoing` 或 `Overdue` 租借。
+  - 時區與時間軸：所有時間戳記統一加上 `+08:00`；`AVAILABLE_SLOT` 嚴格落在台北時間同日 `07:00–22:00` 且同車歷史與進行中時段不重疊；`RENTAL` 依所屬時段區間接力產生且同槽、同借車者均不重疊；`CLEARANCE_SCHEDULE` 依 `Planned`／`Completed`／`Cancelled` 對齊日期並優先涵蓋明達館、機械系館、植物標本館。
+  - 跨表狀態一致性：排除 Admin 帳號與停權／維修／下架實體參與進行中交易；排除自借與自檢舉；`Cancelled` 時段無租借、`Closed` 時段僅含 `Returned`、`Open` 時段僅允許 `Ongoing`、`Unreturned` 時段與 `Overdue` 租借一對一對應；`REPORT` 有綁租借者皆為真實當事人且 `Created_At >= Start_At`，`Upheld` 檢舉對象均對應 `Deleted` 帳號。
+  - 序列同步：於 `ntu_p2p_bike_massive.sql` 尾端補上 `bike.bike_id`、`landmark.landmark_id`、`available_slot.slot_id`、`rental.rental_id` 之 `setval(pg_get_serial_sequence(...))` 同步語法。
+- 改用台大總務處官方地圖 WFS 新版圖層整合更新 `data/fetch_ntu_landmarks.py` 與 `data/ntu_landmarks.json`（由 30 筆擴充為 **143 筆**）：
+  - 篩選與對齊規則：限定公館校本部範圍（`25.0105–25.0245, 121.5325–121.5475`），排除農牧設施、後勤機電、倉庫、公廁、警衛室、空名、重複名與 `澤霖館` 錯字；車棚僅保留 4 個獨立大型車棚（`四號館車棚`、`第五車棚`、`第七車棚`、`第八車棚`），移除宿舍細分車棚；另以 OSM Overpass API 補齊 WFS 缺漏之 `舟山路口` 與 `辜振甫先生紀念圖書館`（合計 WFS 141 筆 + Overpass 2 筆）。
+  - 保留 `src/api/seed.ts` 既有 10 個地標名稱（確保 `getParkingDemand` 的 `commute`／`study`／`meal` 需求曲線正常觸發），並同步更新 `data/data_generate.py` 之 `CLEARANCE_SCHEDULE` 對應 `明達館`、`機械工程館`、`植物標本館`。
