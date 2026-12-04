@@ -2,6 +2,7 @@ import random
 import math
 from datetime import datetime, timedelta
 import csv
+import gzip
 import os
 import zipfile
 import json
@@ -103,6 +104,15 @@ def generate_massive_data():
         print("錯誤: ntu_landmarks.json 中沒有有效的地標資料。")
         return
 
+    # 讀取 YouBike 歷史快照（TDX 真實資料，來源見 README.md）
+    print("讀取 YouBike 歷史快照 (ybike_history_ntu_2026-10-20.jsonl.gz)...")
+    try:
+        with gzip.open('ybike_history_ntu_2026-10-20.jsonl.gz', 'rt', encoding='utf-8') as f:
+            ybike_snapshots = [json.loads(line) for line in f]
+    except FileNotFoundError:
+        print("錯誤: 找不到 ybike_history_ntu_2026-10-20.jsonl.gz 檔案。請確保它與此腳本在同一個目錄。")
+        return
+
     landmark_by_id = {lm["Landmark_id"]: lm for lm in landmark_data}
     landmark_ids = list(landmark_by_id.keys())
     active_landmark_ids = [lm["Landmark_id"] for lm in landmark_data if lm.get("Status") == "Active"]
@@ -122,7 +132,6 @@ def generate_massive_data():
     NUM_LANDMARKS = len(landmark_data)
     NUM_SLOTS = 5000
     NUM_RENTALS = 10000
-    NUM_HISTORY = 2000
 
     # 台大校本部經緯度範圍（對齊前端 src/lib/config.ts CAMPUS_BOUNDS）
     LAT_MIN, LAT_MAX = 25.0105, 25.0245
@@ -661,25 +670,17 @@ def generate_massive_data():
             "Longitude": row['PositionLon']
         })
 
-    # 處理 YBIKE_HISTORY 資料
+    # 處理 YBIKE_HISTORY 資料：真實快照（日期為 2026-10-20，與其他表不同）
+    station_capacity = {st["Sno"]: st["Capacity"] for st in station_data}
     history_data = []
-    for i in range(NUM_HISTORY):
-        up_time = base_time + timedelta(minutes=i * 10)
-
-        # 隨機挑選一個真實存在的 Sno
-        sno = random.choice(valid_station_snos)
-
-        # 找到該站點的 Capacity，用來限制產生的剩餘車輛數
-        capacity = df_stations.loc[df_stations['StationID'] == sno, 'BikesCapacity'].values[0]
-
-        avail_rent = random.randint(0, capacity)
-        avail_return = capacity - avail_rent
-
+    for h in ybike_snapshots:
+        # 可借車數 + 空位數不得超過 Capacity
+        assert h["sno"] in station_capacity and h["rent"] + h["ret"] <= station_capacity[h["sno"]], h
         history_data.append({
-            "Sno": sno,
-            "Update_Time": fmt_ts(up_time),
-            "Available_Rent_Bikes": avail_rent,
-            "Available_Return_Bikes": avail_return
+            "Sno": h["sno"],
+            "Update_Time": fmt_ts(datetime.strptime(h["t"], '%Y-%m-%d %H:%M:%S')),
+            "Available_Rent_Bikes": h["rent"],
+            "Available_Return_Bikes": h["ret"]
         })
 
     # ==========================================
