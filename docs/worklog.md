@@ -49,3 +49,9 @@
 - 改用台大總務處官方地圖 WFS 新版圖層整合更新 `data/fetch_ntu_landmarks.py` 與 `data/ntu_landmarks.json`（由 30 筆擴充為 **143 筆**）：
   - 篩選與對齊規則：限定公館校本部範圍（`25.0105–25.0245, 121.5325–121.5475`），排除農牧設施、後勤機電、倉庫、公廁、警衛室、空名、重複名與 `澤霖館` 錯字；車棚僅保留 4 個獨立大型車棚（`四號館車棚`、`第五車棚`、`第七車棚`、`第八車棚`），移除宿舍細分車棚；另以 OSM Overpass API 補齊 WFS 缺漏之 `舟山路口` 與 `辜振甫先生紀念圖書館`（合計 WFS 141 筆 + Overpass 2 筆）。
   - 保留 `src/api/seed.ts` 既有 10 個地標名稱（確保 `getParkingDemand` 的 `commute`／`study`／`meal` 需求曲線正常觸發），並同步更新 `data/data_generate.py` 之 `CLEARANCE_SCHEDULE` 對應 `明達館`、`機械工程館`、`植物標本館`。
+- 修改 `data/data_generate.py`、新增 `data/ybike_history_ntu_2026-10-20.jsonl.gz`、`data/README.md`（ining310）：
+  - 輸出 `data/generated/*.csv` 供後端載入器使用；不再依賴 pandas；歷史時段與租借皆已結束，進行中的資料改由載入器依當下時間建立。
+  - `YBIKE_HISTORY` 改用真實的 TDX 2026-10-20 白天每分鐘快照（145,476 筆）。
+  - 地標與時段、租借開始時間依人流與需求曲線加權，讓建議停放地點的統計有可辨識的分布。
+  - 與 `cdad367` 版本的差異：未移植「排除停權、維修、下架單車參與交易」與「`Upheld` 檢舉對象須為已停權使用者」兩條跨表規則，待確認。
+
