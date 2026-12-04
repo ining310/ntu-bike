@@ -2,11 +2,63 @@ import random
 import math
 from datetime import datetime, timedelta
 import csv
+import gzip
 import os
 import zipfile
 import json
 import string
 import pandas as pd
+
+# 人流：地標依名稱歸類，每類一條需求曲線（基準值 + 高峰 (時刻, 寬度, 振幅)）
+PROFILES = {
+    'class': (0.10, [(8.5, 0.6, 0.7), (10.2, 0.6, 0.8), (12.2, 0.6, 0.9), (15.2, 0.7, 0.8), (17.2, 0.6, 0.7)]),  # 教學研究：下課
+    'meal': (0.10, [(12.5, 0.9, 1.0), (18.5, 1.0, 0.8)]),                                                       # 餐飲、活動中心
+    'study': (0.15, [(10.0, 1.2, 0.6), (14.5, 1.5, 0.7), (19.5, 1.8, 0.8)]),                                    # 圖書館
+    'commute': (0.20, [(8.0, 0.8, 1.0), (12.2, 0.7, 0.7), (17.5, 1.0, 0.9), (21.0, 1.0, 0.5)]),                 # 校門、捷運、車棚
+    'dorm': (0.10, [(7.8, 0.7, 0.8), (18.5, 1.0, 0.9), (21.0, 1.2, 0.8)]),                                      # 宿舍
+}
+
+
+def profile_of(name):
+    if '圖書館' in name:
+        return 'study'
+    if any(k in name for k in ('小福', '餐廳', '活動中心')):
+        return 'meal'
+    if any(k in name for k in ('校門', '路口', '捷運', '車棚')):
+        return 'commute'
+    if '舍' in name:
+        return 'dorm'
+    return 'class'
+
+
+def profile_at(profile, hour):
+    base, bumps = PROFILES[profile]
+    return base + sum(amp * math.exp(-(((hour - c) / w) ** 2) / 2) for c, w, amp in bumps)
+
+
+def window_demand(profile, start_h, end_h):
+    # 窗口內平均需求
+    steps = max(1, int((end_h - start_h) * 4))
+    return sum(profile_at(profile, start_h + (i + 0.5) * (end_h - start_h) / steps) for i in range(steps)) / steps
+
+
+def hour_of(dt):
+    return dt.hour + dt.minute / 60
+
+
+def landmark_popularity(rng, name):
+    # 基本人流 = 類型權重 × 隨機差異
+    kind = profile_of(name)
+    base = {'study': 4.0, 'meal': 4.0, 'commute': 4.0, 'dorm': 1.5, 'class': 1.0}[kind]
+    if '餐廳' in name:
+        base = 2.5  # 低於小福與活動中心
+    if kind == 'class' and any(k in name for k in ('教學館', '大樓', '學院', '系館')):
+        base *= 1.6
+    # 熱門節點加成
+    if name in ('總圖書館', '校門口', '學生活動中心', '小福樓') or name.startswith('捷運公館站'):
+        base *= 1.4
+    return base * math.exp(rng.gauss(0, 0.3))
+
 
 def generate_massive_data():
     random.seed(42)
@@ -52,9 +104,27 @@ def generate_massive_data():
         print("錯誤: ntu_landmarks.json 中沒有有效的地標資料。")
         return
 
+    # 讀取 YouBike 歷史快照（TDX 真實資料，來源見 README.md）
+    print("讀取 YouBike 歷史快照 (ybike_history_ntu_2026-10-20.jsonl.gz)...")
+    try:
+        with gzip.open('ybike_history_ntu_2026-10-20.jsonl.gz', 'rt', encoding='utf-8') as f:
+            ybike_snapshots = [json.loads(line) for line in f]
+    except FileNotFoundError:
+        print("錯誤: 找不到 ybike_history_ntu_2026-10-20.jsonl.gz 檔案。請確保它與此腳本在同一個目錄。")
+        return
+
     landmark_by_id = {lm["Landmark_id"]: lm for lm in landmark_data}
     landmark_ids = list(landmark_by_id.keys())
     active_landmark_ids = [lm["Landmark_id"] for lm in landmark_data if lm.get("Status") == "Active"]
+
+    # 人流：用獨立亂數，不影響其他資料的亂數序列
+    popularity_rng = random.Random(20261204)
+    lm_profile = {lm["Landmark_id"]: profile_of(lm["Landmark_Name"]) for lm in landmark_data}
+    lm_weight = {lm["Landmark_id"]: landmark_popularity(popularity_rng, lm["Landmark_Name"]) for lm in landmark_data}
+
+    def pick_landmark():
+        # 依基本人流加權
+        return random.choices(active_landmark_ids, weights=[lm_weight[i] for i in active_landmark_ids])[0]
 
     # 資料規模設定
     NUM_USERS = 1000
@@ -62,7 +132,6 @@ def generate_massive_data():
     NUM_LANDMARKS = len(landmark_data)
     NUM_SLOTS = 5000
     NUM_RENTALS = 10000
-    NUM_HISTORY = 2000
 
     # 台大校本部經緯度範圍（對齊前端 src/lib/config.ts CAMPUS_BOUNDS）
     LAT_MIN, LAT_MAX = 25.0105, 25.0245
@@ -255,6 +324,7 @@ def generate_massive_data():
         slot_meta[slot_id] = {
             "slot_id": slot_id,
             "bike_id": bike_id,
+            "landmark_id": lm_id,
             "owner_id": bike_by_id[bike_id]["Owner_id"],
             "open_dt": open_dt,
             "deadline_dt": deadline_dt,
@@ -279,7 +349,7 @@ def generate_massive_data():
         deadline_hour = random.randint(16, 22)
         deadline_min = 0 if deadline_hour == 22 else random.choice([0, 15, 30, 45])
         deadline_dt = today_date + timedelta(hours=deadline_hour, minutes=deadline_min)
-        add_slot(next_slot_id, bike_id, random.choice(active_landmark_ids), open_dt, deadline_dt, "Open")
+        add_slot(next_slot_id, bike_id, pick_landmark(), open_dt, deadline_dt, "Open")
         next_slot_id += 1
 
     for bike_id in unreturned_slot_bikes:
@@ -294,7 +364,7 @@ def generate_massive_data():
             yest = today_date - timedelta(days=1)
             open_dt = yest + timedelta(hours=random.randint(8, 16), minutes=random.choice([0, 15, 30]))
             deadline_dt = min(open_dt + timedelta(hours=random.randint(2, 5)), yest + timedelta(hours=22))
-        add_slot(next_slot_id, bike_id, random.choice(active_landmark_ids), open_dt, deadline_dt, "Unreturned")
+        add_slot(next_slot_id, bike_id, pick_landmark(), open_dt, deadline_dt, "Unreturned")
         next_slot_id += 1
 
     # 6b. 產生歷史時段（Closed / Cancelled），確保同車無時間重疊且嚴格落在同日 07:00–22:00
@@ -302,10 +372,13 @@ def generate_massive_data():
         bike_id = random.randint(1, NUM_BIKES)
         day_offset = random.randint(0, history_days - 1)
         slot_day = base_time + timedelta(days=day_offset)
-        open_hour = random.randint(7, 17)
+        lm_id = pick_landmark()
+        dur_hours = random.randint(3, 6)
+        # 開放時刻依需求曲線加權
+        open_hours = list(range(7, 18))
+        open_hour = random.choices(open_hours, weights=[window_demand(lm_profile[lm_id], h, min(h + dur_hours, 22)) for h in open_hours])[0]
         open_min = random.choice([0, 10, 20, 30, 40, 50])
         open_dt = slot_day + timedelta(hours=open_hour, minutes=open_min)
-        dur_hours = random.randint(3, 6)
         day_close = slot_day + timedelta(hours=22)
         deadline_dt = min(open_dt + timedelta(hours=dur_hours), day_close)
         if deadline_dt <= open_dt + timedelta(minutes=60):
@@ -313,7 +386,7 @@ def generate_massive_data():
         if has_overlap(bike_slot_intervals[bike_id], open_dt, deadline_dt):
             continue
         slot_status = random.choices(["Closed", "Cancelled"], weights=[88, 12])[0]
-        add_slot(next_slot_id, bike_id, random.choice(active_landmark_ids), open_dt, deadline_dt, slot_status)
+        add_slot(next_slot_id, bike_id, lm_id, open_dt, deadline_dt, slot_status)
         next_slot_id += 1
 
     # 7. RENTAL & RATING
@@ -459,12 +532,27 @@ def generate_massive_data():
     candidate_slots = list(closed_slots)
     random.shuffle(candidate_slots)
 
+    # 需求越高越常被借（前 20% 每輪都嘗試）
+    slot_demand = {
+        s["slot_id"]: window_demand(lm_profile[s["landmark_id"]], hour_of(s["open_dt"]), hour_of(s["deadline_dt"])) * math.sqrt(lm_weight[s["landmark_id"]])
+        for s in closed_slots
+    }
+    demand_ref = sorted(slot_demand.values())[int(len(slot_demand) * 0.8)]
+    attempt_p = {sid: max(0.1, min(1.0, d / demand_ref)) for sid, d in slot_demand.items()}
+
     def try_add_closed_leg(s_info):
         sid = s_info["slot_id"]
         cursor = slot_cursors[sid]
         remaining_min = int((s_info["deadline_dt"] - cursor).total_seconds() // 60)
         if remaining_min < 20:
             return False
+        # 等待時間依需求曲線加權（最多 90 分鐘，不超出時段）
+        max_wait = min(90, remaining_min - 15)
+        if max_wait > 0:
+            waits = list(range(0, max_wait + 1, 5))
+            wait = random.choices(waits, weights=[profile_at(lm_profile[s_info["landmark_id"]], hour_of(cursor + timedelta(minutes=w))) for w in waits])[0]
+            cursor = cursor + timedelta(minutes=wait)
+            remaining_min -= wait
         dur_min = random.randint(15, min(75, remaining_min))
         ret_dt = cursor + timedelta(minutes=dur_min)
         borrower = pick_borrower(s_info["owner_id"], cursor, ret_dt, active_only=False)
@@ -475,16 +563,21 @@ def generate_massive_data():
         return True
 
     # 先每輪輪詢 Closed 時段產生接力租借，直到達到 NUM_RENTALS
+    relax = False  # 偏好時段排滿後改為全部嘗試
     while next_rental_id <= NUM_RENTALS:
         progressed = False
         random.shuffle(candidate_slots)
         for s_info in candidate_slots:
             if next_rental_id > NUM_RENTALS:
                 break
+            if not relax and random.random() > attempt_p[s_info["slot_id"]]:
+                continue
             if try_add_closed_leg(s_info):
                 progressed = True
         if not progressed:
-            break
+            if relax:
+                break
+            relax = True
 
     # 8. REPORT
     # 規則：
@@ -577,25 +670,17 @@ def generate_massive_data():
             "Longitude": row['PositionLon']
         })
 
-    # 處理 YBIKE_HISTORY 資料
+    # 處理 YBIKE_HISTORY 資料：真實快照（日期為 2026-10-20，與其他表不同）
+    station_capacity = {st["Sno"]: st["Capacity"] for st in station_data}
     history_data = []
-    for i in range(NUM_HISTORY):
-        up_time = base_time + timedelta(minutes=i * 10)
-
-        # 隨機挑選一個真實存在的 Sno
-        sno = random.choice(valid_station_snos)
-
-        # 找到該站點的 Capacity，用來限制產生的剩餘車輛數
-        capacity = df_stations.loc[df_stations['StationID'] == sno, 'BikesCapacity'].values[0]
-
-        avail_rent = random.randint(0, capacity)
-        avail_return = capacity - avail_rent
-
+    for h in ybike_snapshots:
+        # 可借車數 + 空位數不得超過 Capacity
+        assert h["sno"] in station_capacity and h["rent"] + h["ret"] <= station_capacity[h["sno"]], h
         history_data.append({
-            "Sno": sno,
-            "Update_Time": fmt_ts(up_time),
-            "Available_Rent_Bikes": avail_rent,
-            "Available_Return_Bikes": avail_return
+            "Sno": h["sno"],
+            "Update_Time": fmt_ts(datetime.strptime(h["t"], '%Y-%m-%d %H:%M:%S')),
+            "Available_Rent_Bikes": h["rent"],
+            "Available_Return_Bikes": h["ret"]
         })
 
     # ==========================================
