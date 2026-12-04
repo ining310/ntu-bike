@@ -77,6 +77,43 @@ def read_json(name):
         return json.load(f)
 
 
+# 需求曲線（與前端原本的模擬曲線相同的型態）：基準值加上數個高峰（中心時刻、寬度、振幅）
+PROFILES = {
+    'class': (0.1, [(8.5, 0.6, 0.7), (10.2, 0.6, 0.8), (12.2, 0.6, 0.9), (15.2, 0.7, 0.8), (17.2, 0.6, 0.7)]),
+    'meal': (0.1, [(12.5, 0.9, 1.0), (18.5, 1.0, 0.8)]),
+    'study': (0.15, [(10.0, 1.2, 0.6), (14.5, 1.5, 0.7), (19.5, 1.8, 0.8)]),
+    'commute': (0.2, [(8.0, 0.8, 1.0), (12.2, 0.7, 0.7), (17.5, 1.0, 0.9), (21.0, 1.0, 0.5)]),
+}
+
+
+def profile_of(name):
+    if '圖書館' in name:
+        return 'study'
+    if any(k in name for k in ('小福', '餐', '活動中心')):
+        return 'meal'
+    if any(k in name for k in ('校門', '路口', '捷運')):
+        return 'commute'
+    return 'class'
+
+
+def profile_at(profile, hour):
+    base, bumps = PROFILES[profile]
+    return base + sum(a * math.exp(-(((hour - c) / w) ** 2) / 2) for c, w, a in bumps)
+
+
+def window_demand(profile, start_h, end_h):
+    steps = max(1, int((end_h - start_h) * 4))
+    return sum(profile_at(profile, start_h + (i + 0.5) * (end_h - start_h) / steps) for i in range(steps)) * (end_h - start_h) / steps
+
+
+def landmark_popularity(rng, name):
+    """地標的基本人流：圖書館、餐飲、校門與教學館較高，其餘隨機。"""
+    base = {'study': 4.0, 'meal': 4.0, 'commute': 4.0, 'class': 1.0}[profile_of(name)]
+    if any(k in name for k in ('教學館', '大樓', '學院', '系館')):
+        base *= 1.6
+    return base * math.exp(rng.gauss(0, 0.5))
+
+
 def generate():
     rng = random.Random(42)
     depts = read_json('ntu_departments_only_bachelor.json')
@@ -145,87 +182,118 @@ def generate():
         clearance_data.append({'Schedule_id': i, 'Landmark_id': landmark_id, 'Scheduled_Date': offset,
                                'Start_Time': '08:00:00', 'End_Time': '12:00:00', 'Status': status})
 
-    # 6. AVAILABLE_SLOT（歷史，已結束）：同一台車同一天的時段不重疊
+    # 6. AVAILABLE_SLOT（歷史，已結束）：同一台車同一天的時段不重疊。
+    # 地點與時段依「人流」加權：熱門地標（圖書館、餐飲、校門、教學館）與下課、用餐、通勤時段被選中與被借的機會較高，
+    # 讓歷史租借有真實的空間與時間分布（建議停放地點由這些資料統計）。
+    lm_weight = {lm['Landmark_id']: landmark_popularity(rng, lm['Landmark_Name']) for lm in landmarks}
+    lm_profile = {lm['Landmark_id']: profile_of(lm['Landmark_Name']) for lm in landmarks}
     slot_data = []
     busy = {}  # (bike, date) -> [(start, end)]
     sid = 0
     attempts = 0
-    while sid < NUM_SLOTS and attempts < NUM_SLOTS * 20:
+    while sid < NUM_SLOTS and attempts < NUM_SLOTS * 40:
         attempts += 1
         bike = rng.randint(1, NUM_BIKES)
         day = history_start + timedelta(days=rng.randrange(history_days))
-        start_h = rng.randint(7, 17)
+        lm = rng.choices(lm_ids, weights=[lm_weight[i] for i in lm_ids])[0]
+        hours = rng.randint(2, 4)
+        starts = list(range(7, 22 - 1))
+        start_h = rng.choices(starts, weights=[window_demand(lm_profile[lm], h, min(h + hours, 22)) for h in starts])[0]
         open_at = day + timedelta(hours=start_h, minutes=rng.choice([0, 15, 30, 45]))
-        deadline = min(open_at + timedelta(hours=rng.randint(2, 4)), day + timedelta(hours=22))
+        deadline = min(open_at + timedelta(hours=hours), day + timedelta(hours=22))
         if deadline - open_at < timedelta(hours=1):
             continue
         if any(open_at < e and s < deadline for s, e in busy.get((bike, day), [])):
             continue
         busy.setdefault((bike, day), []).append((open_at, deadline))
         sid += 1
-        lm = rng.choice(lm_ids)
         lat, lng = point_within(rng, lm_by_id[lm]['Center_Lat'], lm_by_id[lm]['Center_Lng'], 50)
         slot_data.append({'Slot_id': sid, 'Bike_id': bike, 'Landmark_id': lm, 'Open_At': fmt(open_at), 'Return_Deadline': fmt(deadline),
                           'Init_Lat': lat, 'Init_Lng': lng, 'Init_Photo': f'init_{sid}.jpg', 'Allowed_Radius': rng.randrange(10, 501, 10),
                           'Status': 'Closed', '_open': open_at, '_deadline': deadline})
 
-    # 7. RENTAL & RATING：依序接力填入已結束時段；取消的時段沒有租借
-    rentals, ratings = [], []
-    borrower_busy = {}  # user -> [(start, end)]
+    # 7. RENTAL & RATING：取消的時段沒有租借；其餘時段依「窗口內的需求」決定借用次數，
+    # 租借開始時間依需求曲線在時段內抽樣、依序接力不重疊。
+    slot_cols = ['Slot_id', 'Bike_id', 'Landmark_id', 'Open_At', 'Return_Deadline', 'Init_Lat', 'Init_Lng', 'Init_Photo', 'Allowed_Radius', 'Status']
     cancelled = set(rng.sample(range(len(slot_data)), int(len(slot_data) * 0.12)))
     for idx in cancelled:
         slot_data[idx]['Status'] = 'Cancelled'
-    order = [i for i in range(len(slot_data)) if i not in cancelled]
-    rng.shuffle(order)
-    rid = 0
-    cursors = {}
-    for _pass in range(6):
-        before = rid
-        for idx in order:
-            if rid >= NUM_RENTALS:
-                break
+    open_idx = [i for i in range(len(slot_data)) if i not in cancelled]
+
+    def local_hour(dt):
+        return dt.hour + dt.minute / 60
+
+    demand = {i: window_demand(lm_profile[slot_data[i]['Landmark_id']], local_hour(slot_data[i]['_open']), local_hour(slot_data[i]['_deadline'])) *
+              lm_weight[slot_data[i]['Landmark_id']] for i in open_idx}
+    total_demand = sum(demand.values())
+
+    def build_rentals(scale, seed):
+        r = random.Random(seed)
+        out = []
+        borrower_busy = {}
+        for idx in open_idx:
             s = slot_data[idx]
-            cursor = cursors.get(idx) or s['_open'] + timedelta(minutes=rng.randint(2, 20))
-            for _ in range(rng.randint(1, 3)):
-                if rid >= NUM_RENTALS:
-                    break
-                duration = timedelta(minutes=rng.randint(10, 60))
-                if cursor + duration > s['_deadline']:
-                    break
+            lam = scale * demand[idx] / total_demand
+            k = int(lam) + (1 if r.random() < lam - int(lam) else 0)
+            if not k:
+                continue
+            prof = lm_profile[s['Landmark_id']]
+            span = int((s['_deadline'] - s['_open']).total_seconds() // 300)
+            grid = [s['_open'] + timedelta(minutes=5 * m) for m in range(2, max(3, span - 2))]
+            weights = [profile_at(prof, local_hour(t)) for t in grid]
+            samples = sorted(r.choices(grid, weights=weights, k=k))
+            prev_end = s['_open']
+            for t in samples:
+                begin = max(t, prev_end + timedelta(minutes=3))
+                end = begin + timedelta(minutes=r.randint(10, 60))
+                if end > s['_deadline']:
+                    continue
                 borrower = None
                 for _ in range(30):
-                    cand = rng.choice(active_users)
-                    if cand == owner_of[s['Bike_id']] or (cand == 'B11501007' and rng.random() < 0.3):
+                    cand = r.choice(active_users)
+                    if cand == owner_of[s['Bike_id']] or (cand == 'B11501007' and r.random() < 0.3):
                         continue
-                    if any(cursor < e and st < cursor + duration for st, e in borrower_busy.get(cand, [])):
+                    if any(begin < e and st < end for st, e in borrower_busy.get(cand, [])):
                         continue
                     borrower = cand
                     break
                 if borrower is None:
-                    break
-                borrower_busy.setdefault(borrower, []).append((cursor, cursor + duration))
-                rid += 1
-                ret_at = cursor + duration
-                lat, lng = point_within(rng, s['Init_Lat'], s['Init_Lng'], s['Allowed_Radius'])
-                rentals.append({'Rental_id': rid, 'Borrower_id': borrower, 'Slot_id': s['Slot_id'], 'Start_At': fmt(cursor),
-                                'Actual_Return_At': fmt(ret_at), 'Return_Lat': lat, 'Return_Lng': lng, 'Return_Photo': f'ret_{rid}.jpg',
-                                'Status': 'Returned'})
-                # 借車者評車主（多數給好評）、車主評借車者（B11501007 偏低，作為信用不足的展示）
-                if rng.random() < 0.92:
-                    ratings.append({'Rental_id': rid, 'Rater_Role': 'Borrower', 'Score': rng.choices([2, 3, 4, 5], weights=[3, 8, 35, 54])[0],
-                                    'Comment': rng.choice(COMMENTS_BORROWER), 'Rated_At': fmt(ret_at + timedelta(minutes=rng.randint(3, 60)))})
-                if rng.random() < 0.75:
-                    low = borrower == 'B11501007'
-                    score = rng.choice([2, 3]) if low else rng.choices([3, 4, 5], weights=[8, 40, 52])[0]
-                    ratings.append({'Rental_id': rid, 'Rater_Role': 'Owner', 'Score': score,
-                                    'Comment': '多次逾時，請留意' if low else rng.choice(COMMENTS_OWNER),
-                                    'Rated_At': fmt(ret_at + timedelta(minutes=rng.randint(30, 240)))})
-                cursor = ret_at + timedelta(minutes=rng.randint(3, 25))
-            cursors[idx] = cursor
-        if rid >= NUM_RENTALS or rid == before:
+                    continue
+                borrower_busy.setdefault(borrower, []).append((begin, end))
+                lat, lng = point_within(r, s['Init_Lat'], s['Init_Lng'], s['Allowed_Radius'])
+                out.append({'Borrower_id': borrower, 'Slot_id': s['Slot_id'], 'Start_At': begin, 'Actual_Return_At': end,
+                            'Return_Lat': lat, 'Return_Lng': lng})
+                prev_end = end
+        return out
+
+    scale = NUM_RENTALS * 1.25
+    for attempt in range(12):
+        built = build_rentals(scale, 7000 + attempt)
+        if len(built) >= NUM_RENTALS:
             break
-    # 沒有任何租借的已結束時段維持 Closed（開放過但無人借用）
-    slot_cols = ['Slot_id', 'Bike_id', 'Landmark_id', 'Open_At', 'Return_Deadline', 'Init_Lat', 'Init_Lng', 'Init_Photo', 'Allowed_Radius', 'Status']
+        scale *= NUM_RENTALS / max(len(built), 1) * 1.05
+    if len(built) < NUM_RENTALS:
+        raise SystemExit(f'租借筆數不足：{len(built)}')
+    keep = sorted(random.Random(99).sample(range(len(built)), NUM_RENTALS))  # 超出的隨機捨棄，保持分布
+    built = [built[i] for i in keep]
+    built.sort(key=lambda x: x['Start_At'])
+
+    rentals, ratings = [], []
+    for rid, x in enumerate(built, 1):
+        rentals.append({'Rental_id': rid, 'Borrower_id': x['Borrower_id'], 'Slot_id': x['Slot_id'], 'Start_At': fmt(x['Start_At']),
+                        'Actual_Return_At': fmt(x['Actual_Return_At']), 'Return_Lat': x['Return_Lat'], 'Return_Lng': x['Return_Lng'],
+                        'Return_Photo': f'ret_{rid}.jpg', 'Status': 'Returned'})
+        ret_at = x['Actual_Return_At']
+        # 借車者評車主（多數給好評）、車主評借車者（B11501007 偏低，作為信用不足的展示）
+        if rng.random() < 0.92:
+            ratings.append({'Rental_id': rid, 'Rater_Role': 'Borrower', 'Score': rng.choices([2, 3, 4, 5], weights=[3, 8, 35, 54])[0],
+                            'Comment': rng.choice(COMMENTS_BORROWER), 'Rated_At': fmt(ret_at + timedelta(minutes=rng.randint(3, 60)))})
+        if rng.random() < 0.75:
+            low = x['Borrower_id'] == 'B11501007'
+            score = rng.choice([2, 3]) if low else rng.choices([3, 4, 5], weights=[8, 40, 52])[0]
+            ratings.append({'Rental_id': rid, 'Rater_Role': 'Owner', 'Score': score,
+                            'Comment': '多次逾時，請留意' if low else rng.choice(COMMENTS_OWNER),
+                            'Rated_At': fmt(ret_at + timedelta(minutes=rng.randint(30, 240)))})
 
     # 8. REPORT：針對真實租借的雙方（車主或借車者檢舉對方），另有少數與租借無關
     slot_by_id = {s['Slot_id']: s for s in slot_data}
