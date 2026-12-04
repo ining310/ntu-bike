@@ -74,8 +74,15 @@
 | POST `/api/admin/schedules` | 新增或修改排程（`adminSaveSchedule`） |
 | POST `/api/admin/schedules/:id/status` | 排程狀態（`adminSetScheduleStatus`） |
 
-## 前端計算、不經後端
-- 停放需求熱力（`getParkingDemand`、`getParkingScore`）：依地標與站點在前端計算（`src/api/parking.ts`）。
+## 建議停放地點
+| 方法與路徑 | 權限 | 說明 |
+|---|---|---|
+| GET `/api/parking/demand?hour=` | 公開 | 指定時刻（7–22，半小時為單位）的 14 公尺熱力格與前三名，含預估被借機率（`getParkingDemand`） |
+| GET `/api/parking/score?hour=&lat=&lng=` | 公開 | 任一校內位置的熱度與預估被借機率（`getParkingScore`） |
+
+統計來源為資料庫的歷史租借與開放時段，演算法見 `docs/technical_document.md`。
+
+## 只在 mock 模式的行為
 - `devResetData`：只在 mock 有作用；連線後端時以 `npm run db:load` 重置。
 
 ## 其他

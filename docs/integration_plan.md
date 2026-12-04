@@ -30,7 +30,7 @@
 | 檢舉 | createReport、listMyReports |
 | 榜單 | getLeaderboard |
 | 後台 | adminListReports、adminResolveReport、adminListUsers、adminSuspendUser、地標與淨空排程的新增／修改／下架（共 9 個） |
-| 前端專用 | 最近搜尋 3 個、停放熱力 2 個、devResetData |
+| 搜尋與建議 | 最近搜尋 3 個（MongoDB）、停放熱力 2 個（由歷史租借統計）、devResetData（只在 mock） |
 
 ## 已決定事項（全部採用建議）
 
@@ -68,7 +68,7 @@
 4. YouBike：stations 與換車率聚合。
 5. 檢舉與榜單。
 6. 後台 9 個。
-7. 停放熱力與最近搜尋：熱力由後端依歷史租借聚合；最近搜尋改存 MongoDB（`/api/searches`）。
+7. 停放熱力與最近搜尋：熱力由後端依歷史租借與時段統計（`/api/parking/*`）；最近搜尋存 MongoDB（`/api/searches`）。
 - 每條都沿用前端 `src/api/impl.ts` 的回傳型別，欄位名在 API 層 snake_case ↔ camelCase 轉換。
 
 ### 4. 前端接真後端

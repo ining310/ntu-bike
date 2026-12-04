@@ -120,6 +120,14 @@ check('搜尋紀錄：最近 5 筆、不重複、新到舊', recent.length === 5
 check('搜尋紀錄：依使用者分開', (await a('GET', '/searches')).data.length === 0)
 check('搜尋紀錄：訪客為空', (await session()('GET', '/searches')).data.length === 0)
 check('清除搜尋紀錄', (await searcher('DELETE', '/searches')).status === 200 && (await searcher('GET', '/searches')).data.length === 0)
+const noon = (await session()('GET', '/parking/demand?hour=12')).data
+const morning = (await session()('GET', '/parking/demand?hour=8')).data
+check('建議停放：熱力格與前三名', noon.cells.length > 100 && noon.top.length === 3 && noon.top.every((t) => t.prob >= 3 && t.prob <= 97), noon.top)
+check('建議停放：不同時段的熱點不同', noon.top[0].name !== morning.top[0].name || noon.cells.length !== morning.cells.length)
+const cold = (await session()('GET', '/parking/score?hour=12&lat=25.0112&lng=121.5330')).data
+const hot = (await session()('GET', '/parking/score?hour=12&lat=25.0175&lng=121.5409')).data
+check('建議停放：熱門處機率高於冷門處', hot.prob > cold.prob && hot.level > cold.level, { hot, cold })
+check('建議停放：校外位置被拒', (await session()('GET', '/parking/score?hour=12&lat=24&lng=121')).status === 400)
 const stations = await session()('GET', '/stations')
 check('YouBike 站點與換車率', stations.data.length === 162 && stations.data.some((s) => s.turnoverPerHour > 0))
 

@@ -110,6 +110,13 @@ data/           data_generate.py、地標與系所 JSON、YouBike 站點與歷�
 - MongoDB 為必要元件：`NTUBIKE_MONGODB_URL` 未設定或連不上時，後端與載入器直接報錯、不啟動，沒有備援。
 - 站點基本資料（名稱、容量、座標）在 PostgreSQL 的 `ybike_station`。
 
+**建議停放地點（`backend/parking.mjs`）**：全部由 PostgreSQL 的歷史資料統計，結果快取 5 分鐘、啟動時預先計算。
+- **熱力**：每筆租借取其時段的停放位置與開始時刻（台北時間）；對指定時刻前後 1 小時內的租借依時刻遠近加權（1 − 時差/1.5），
+  累加到 14 公尺格狀，並以高斯核（σ 約 25 公尺）平滑；等級由格值相對全時段 99.5 百分位數決定（0–4 級）。
+- **前三名**：熱度最高、彼此相距 80 公尺以上的三格，名稱取最近的地標，理由顯示該處過去的借用筆數。
+- **預估被借機率**：歷史上「在 60 公尺內、涵蓋該時刻的開放時段」中，有多少比例在該時刻前後 30 分鐘內被借走；
+  樣本少時以「全校基準機率 × 該處熱度」為先驗做平滑，避免沒有資料的地方被估成容易被借走。
+
 ## 7. 資料集與載入
 
 - `data/data_generate.py`（固定亂數種子）產生 12 張表 CSV 至 `data/generated/`；各表筆數與來源見 `data/README.md`。
@@ -123,7 +130,7 @@ data/           data_generate.py、地標與系所 JSON、YouBike 站點與歷�
 
 - `src/api/index.ts` 依 `VITE_API` 選擇 `impl.ts`（mock）或 `http.ts`，並對回傳值 `structuredClone`，讓兩種模式行為一致（呼叫端拿到的是快照）。
 - `http.ts` 把 HTTP 錯誤轉成 `ApiError(code, message, data)`；網路失敗為 `NETWORK`。
-- 不經後端的前端計算：停放需求熱力（`parking.ts`，依地標與 YouBike 站點的需求曲線算 14 公尺格狀分數與前三名），兩種模式共用。搜尋紀錄在真後端模式走 `/api/searches`（MongoDB），只有 mock 模式才存 localStorage（`recent.ts`）。
+- 真後端模式下，停放需求走 `/api/parking/*`、搜尋紀錄走 `/api/searches`，全部來自資料庫；`parking.ts`（需求曲線模擬）與 `recent.ts`（localStorage）只在 mock 模式使用。
 - 狀態：`context/App` 保存登入使用者與提示訊息；頁面以 `useAsync` 載入資料，載入中用固定高度的 skeleton。
 - 設計約定見 `CLAUDE.md`（石墨主色、單頁最多一個實心按鈕、版面穩定、繁體中文文案）。
 
@@ -161,6 +168,6 @@ data/           data_generate.py、地標與系所 JSON、YouBike 站點與歷�
 - 歷史時段與租借沒有實際照片內容（只有進行中的時段有佔位圖），前端顯示佔位。
 - 停權使用者若仍有進行中的租借或時段，不會自動處理。
 - YouBike 歷史只有一天（重播），無法比較平日與假日。
-- 停放需求熱力是前端依曲線模擬的估計值，不是由歷史租借統計。
+- 停放建議是由歷史租借統計，但歷史租借本身是資料產生器依地標類型與時段曲線模擬的，所以熱點反映的是模擬的人流假設；換成真實營運資料後會自然變成真實統計。
 - 開發用 Vite proxy；正式部署需自行設定反向代理並啟用 `NTUBIKE_SECURE_COOKIES=1`。
 - 本機只在 Linux（WSL）以 PostgreSQL 14 驗證；其他平台的安裝步驟尚未試跑。

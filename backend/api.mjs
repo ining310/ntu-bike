@@ -116,7 +116,7 @@ async function lockPassword(db, rentalId, userId) {
   return decryptLockPassword(rows[0].lock_password_encrypted)
 }
 
-export function createApiHandler(db, { ybike, searches }) {
+export function createApiHandler(db, { ybike, searches, parking }) {
   let lastSweep = 0
   const routes = [
     ['POST', /^\/api\/auth\/login$/, (request, response) => login(db, request, response)],
@@ -283,6 +283,13 @@ export function createApiHandler(db, { ybike, searches }) {
     ['DELETE', /^\/api\/searches$/, async (request, response) => {
       await searches.clear(await sessionUser(db, request))
       json(response, 200, null)
+    }],
+    ['GET', /^\/api\/parking\/demand$/, async (_request, response, url) => {
+      json(response, 200, await parking.demand(Number(url.searchParams.get('hour') ?? 12)))
+    }],
+    ['GET', /^\/api\/parking\/score$/, async (_request, response, url) => {
+      const { searchParams: q } = url
+      json(response, 200, await parking.score(Number(q.get('hour') ?? 12), Number(q.get('lat')), Number(q.get('lng'))))
     }],
     ['GET', /^\/api\/health$/, async (_request, response) => {
       await db.query('SELECT 1')

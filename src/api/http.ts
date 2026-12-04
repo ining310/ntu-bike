@@ -5,8 +5,7 @@ import type {
   Rating, Rental, RentalView, Report, ReportType, ReportView, ReviewItem, ScheduleStatus, SlotView, StationView, UserProfile,
 } from '../types'
 import { ApiError, bikeTitle } from './impl'
-import type { LatLng, SlotInput } from './impl'
-import { createParking } from './parking'
+import type { LatLng, ParkingDemand, ParkingSpot, SlotInput } from './impl'
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
@@ -148,10 +147,9 @@ export const clearRecentSearches = async (): Promise<void> => {
   await call<null>('DELETE', '/searches').catch(() => undefined)
 }
 
-/* ---------------- 前端計算（與 mock 共用） ---------------- */
+/* ---------------- 建議停放地點（後端由歷史租借與時段統計） ---------------- */
 
-const parking = createParking(async () => ({ landmarks: await listLandmarks(), stations: await listStations() }))
-export const getParkingDemand = parking.getParkingDemand
-export const getParkingScore = parking.getParkingScore
+export const getParkingDemand = (hour: number) => call<ParkingDemand>('GET', `/parking/demand${query({ hour })}`)
+export const getParkingScore = (hour: number, lat: number, lng: number) => call<ParkingSpot>('GET', `/parking/score${query({ hour, lat, lng })}`)
 
 export { ApiError, bikeTitle }

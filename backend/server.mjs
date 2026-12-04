@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import pg from 'pg'
 import { createApiHandler } from './api.mjs'
 import { connectMongo } from './mongo.mjs'
+import { createParking } from './parking.mjs'
 import { createSearches } from './searches.mjs'
 import { createYbike } from './ybike.mjs'
 
@@ -17,8 +18,10 @@ const { rows: [{ offset_ms: offsetMs }] } = await db.query(
   'SELECT round(extract(epoch FROM (app_now() - clock_timestamp())) * 1000)::bigint AS offset_ms')
 const ybike = createYbike(db, mongo.db, () => Number(offsetMs))
 const searches = await createSearches(mongo.db)
+const parking = createParking(db)
+parking.warm().catch((error) => console.error('停放需求預先計算失敗', error))
 
-createServer(createApiHandler(db, { ybike, searches })).listen(port, '127.0.0.1', () => {
+createServer(createApiHandler(db, { ybike, searches, parking })).listen(port, '127.0.0.1', () => {
   console.log(`NTU Bike API listening on http://127.0.0.1:${port}`)
   console.log(`PostgreSQL + MongoDB（${mongo.db.databaseName}）已連線`)
 })
