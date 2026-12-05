@@ -357,19 +357,21 @@ def generate_massive_data(now_time=None):
         add_slot(next_slot_id, bike_id, pick_landmark(), open_dt, deadline_dt, "Open")
         next_slot_id += 1
 
+    now_m = now_time.hour * 60 + now_time.minute
     for bike_id in unreturned_slot_bikes:
         active_bikes_for_slots.add(bike_id)
-        # 逾期未還時段：當天稍早（現在須 ≥ 13:30）或昨日
-        if random.random() < 0.6 and now_h >= 13.5:
-            open_dt = today_date + timedelta(hours=random.randint(7, 10), minutes=random.choice([0, 15, 30]))
-            deadline_dt = open_dt + timedelta(hours=random.randint(2, 4))
-            if deadline_dt >= now_time:
-                deadline_dt = now_time - timedelta(minutes=random.choice([30, 60, 90]))
+        # 逾期未還時段：最近 5 天內任一天（今天需現在 ≥ 07:35 才放得下 30 分鐘的時段）
+        days_ago = random.randint(0 if now_m >= 7 * 60 + 35 else 1, 4)
+        if days_ago == 0:
+            open_m = random.randrange(7 * 60, min((now_m - 35) // 15 * 15, 21 * 60 + 30) + 1, 15)
+            deadline_m = open_m + random.randrange(30, min(240, now_m - 5 - open_m, 22 * 60 - open_m) // 15 * 15 + 1, 15)
+            open_dt, deadline_dt = today_date + timedelta(minutes=open_m), today_date + timedelta(minutes=deadline_m)
         else:
-            yest = today_date - timedelta(days=1)
-            open_dt = yest + timedelta(hours=random.randint(8, 16), minutes=random.choice([0, 15, 30]))
-            deadline_dt = min(open_dt + timedelta(hours=random.randint(2, 5)), yest + timedelta(hours=22))
+            day = today_date - timedelta(days=days_ago)
+            open_dt = day + timedelta(hours=random.randint(8, 16), minutes=random.choice([0, 15, 30]))
+            deadline_dt = min(open_dt + timedelta(hours=random.randint(2, 5)), day + timedelta(hours=22))
         add_slot(next_slot_id, bike_id, pick_landmark(), open_dt, deadline_dt, "Unreturned")
+        bike_slot_intervals[bike_id][-1] = (open_dt, now_time + timedelta(hours=12))  # 單車未歸還，占用到現在
         next_slot_id += 1
 
     # 6b. 產生歷史時段（Closed / Cancelled），確保同車無時間重疊且嚴格落在同日 07:00–22:00
