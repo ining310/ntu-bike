@@ -744,6 +744,8 @@ def generate_massive_data(now_time=None):
         f.write("SELECT setval(pg_get_serial_sequence('landmark', 'landmark_id'), COALESCE((SELECT MAX(landmark_id) FROM landmark), 1), true);\n")
         f.write("SELECT setval(pg_get_serial_sequence('available_slot', 'slot_id'), COALESCE((SELECT MAX(slot_id) FROM available_slot), 1), true);\n")
         f.write("SELECT setval(pg_get_serial_sequence('rental', 'rental_id'), COALESCE((SELECT MAX(rental_id) FROM rental), 1), true);\n")
+        f.write("SELECT setval(pg_get_serial_sequence('report', 'report_id'), COALESCE((SELECT MAX(report_id) FROM report), 1), true);\n")
+        f.write("SELECT setval(pg_get_serial_sequence('clearance_schedule', 'schedule_id'), COALESCE((SELECT MAX(schedule_id) FROM clearance_schedule), 1), true);\n")
 
     print(f"✅ 已生成 SQL 檔案: {sql_filename}")
 
