@@ -1,6 +1,7 @@
+import argparse
 import random
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import csv
 import gzip
 import os
@@ -60,7 +61,7 @@ def landmark_popularity(rng, name):
     return base * math.exp(rng.gauss(0, 0.3))
 
 
-def generate_massive_data():
+def generate_massive_data(now_time=None):
     random.seed(42)
 
     print("讀取系所設定檔 (ntu_departments_only_bachelor.json)...")
@@ -190,11 +191,15 @@ def generate_massive_data():
         return False
 
     print("開始生成 15,000+ 筆測試資料...")
-    # 基準時間軸（台北時間）：歷史資料 2026-11-04 至 2026-12-03，系統當前時間設為 2026-12-04 15:00+08:00
-    base_time = datetime(2026, 11, 4, 0, 0, 0)
-    now_time = datetime(2026, 12, 4, 15, 0, 0)
+    # 時間基準（台北時間）：現在 = 執行時間（可用 --now 指定）；歷史為最近 30 個已結束的營運日
+    if now_time is None:
+        now_time = datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None, second=0, microsecond=0)
     today_date = now_time.replace(hour=0, minute=0, second=0, microsecond=0)
-    history_days = (today_date - base_time).days  # 30 天
+    now_h = now_time.hour + now_time.minute / 60
+    live = 7 + 5 / 60 <= now_h < 22 - 5 / 60  # 07:05–21:55 才有開放中與借用中；其餘時間只有逾期未還
+    history_days = 30
+    base_time = (today_date if now_h >= 22 else today_date - timedelta(days=1)) - timedelta(days=history_days - 1)
+    print(f"現在 = {now_time:%Y-%m-%d %H:%M}（{'含開放中與借用中' if live else '營運時間外，只有逾期未還'}）")
 
     # 1. DEPARTMENT
     dept_cols = ["Dept_id", "Dept_Name"]
@@ -336,35 +341,37 @@ def generate_massive_data():
 
     next_slot_id = 1
 
-    # 6a. 產生當日進行中時段：約 150 筆 Open、約 40 筆 Unreturned（每台可用車最多 1 筆）
+    # 6a. 進行中時段：約 150 筆 Open（僅營運時間內）、約 40 筆 Unreturned（每台可用車最多 1 筆）
     sampled_active_bikes = random.sample(available_bike_ids, min(190, len(available_bike_ids)))
-    open_slot_bikes = sampled_active_bikes[:150]
+    open_slot_bikes = sampled_active_bikes[:150] if live else []
     unreturned_slot_bikes = sampled_active_bikes[150:]
 
     for bike_id in open_slot_bikes:
         active_bikes_for_slots.add(bike_id)
-        open_hour = random.randint(7, 13)
+        open_hour = random.randint(7, max(7, min(13, int(now_h) - 2)))
         open_min = random.choice([0, 15, 30, 45])
-        open_dt = today_date + timedelta(hours=open_hour, minutes=open_min)
-        deadline_hour = random.randint(16, 22)
+        open_dt = min(today_date + timedelta(hours=open_hour, minutes=open_min), now_time - timedelta(minutes=5))
+        deadline_hour = random.randint(max(16, int(now_h) + 1), 22)
         deadline_min = 0 if deadline_hour == 22 else random.choice([0, 15, 30, 45])
-        deadline_dt = today_date + timedelta(hours=deadline_hour, minutes=deadline_min)
+        deadline_dt = max(today_date + timedelta(hours=deadline_hour, minutes=deadline_min), now_time + timedelta(minutes=5))
         add_slot(next_slot_id, bike_id, pick_landmark(), open_dt, deadline_dt, "Open")
         next_slot_id += 1
 
+    now_m = now_time.hour * 60 + now_time.minute
     for bike_id in unreturned_slot_bikes:
         active_bikes_for_slots.add(bike_id)
-        # 逾期未還時段：設在當天稍早（已過 now_time=15:00）或昨日
-        if random.random() < 0.6:
-            open_dt = today_date + timedelta(hours=random.randint(7, 10), minutes=random.choice([0, 15, 30]))
-            deadline_dt = open_dt + timedelta(hours=random.randint(2, 4))
-            if deadline_dt >= now_time:
-                deadline_dt = now_time - timedelta(minutes=random.choice([30, 60, 90]))
+        # 逾期未還時段：最近 5 天內任一天（今天需現在 ≥ 07:35 才放得下 30 分鐘的時段）
+        days_ago = random.randint(0 if now_m >= 7 * 60 + 35 else 1, 4)
+        if days_ago == 0:
+            open_m = random.randrange(7 * 60, min((now_m - 35) // 15 * 15, 21 * 60 + 30) + 1, 15)
+            deadline_m = open_m + random.randrange(30, min(240, now_m - 5 - open_m, 22 * 60 - open_m) // 15 * 15 + 1, 15)
+            open_dt, deadline_dt = today_date + timedelta(minutes=open_m), today_date + timedelta(minutes=deadline_m)
         else:
-            yest = today_date - timedelta(days=1)
-            open_dt = yest + timedelta(hours=random.randint(8, 16), minutes=random.choice([0, 15, 30]))
-            deadline_dt = min(open_dt + timedelta(hours=random.randint(2, 5)), yest + timedelta(hours=22))
+            day = today_date - timedelta(days=days_ago)
+            open_dt = day + timedelta(hours=random.randint(8, 16), minutes=random.choice([0, 15, 30]))
+            deadline_dt = min(open_dt + timedelta(hours=random.randint(2, 5)), day + timedelta(hours=22))
         add_slot(next_slot_id, bike_id, pick_landmark(), open_dt, deadline_dt, "Unreturned")
+        bike_slot_intervals[bike_id][-1] = (open_dt, now_time + timedelta(hours=12))  # 單車未歸還，占用到現在
         next_slot_id += 1
 
     # 6b. 產生歷史時段（Closed / Cancelled），確保同車無時間重疊且嚴格落在同日 07:00–22:00
@@ -737,8 +744,13 @@ def generate_massive_data():
         f.write("SELECT setval(pg_get_serial_sequence('landmark', 'landmark_id'), COALESCE((SELECT MAX(landmark_id) FROM landmark), 1), true);\n")
         f.write("SELECT setval(pg_get_serial_sequence('available_slot', 'slot_id'), COALESCE((SELECT MAX(slot_id) FROM available_slot), 1), true);\n")
         f.write("SELECT setval(pg_get_serial_sequence('rental', 'rental_id'), COALESCE((SELECT MAX(rental_id) FROM rental), 1), true);\n")
+        f.write("SELECT setval(pg_get_serial_sequence('report', 'report_id'), COALESCE((SELECT MAX(report_id) FROM report), 1), true);\n")
+        f.write("SELECT setval(pg_get_serial_sequence('clearance_schedule', 'schedule_id'), COALESCE((SELECT MAX(schedule_id) FROM clearance_schedule), 1), true);\n")
 
     print(f"✅ 已生成 SQL 檔案: {sql_filename}")
 
 if __name__ == '__main__':
-    generate_massive_data()
+    parser = argparse.ArgumentParser(description='產生測試資料集')
+    parser.add_argument('--now', help='指定「現在」（台北時間）："YYYY-MM-DD HH:MM"；預設為執行時間')
+    args = parser.parse_args()
+    generate_massive_data(datetime.strptime(args.now, '%Y-%m-%d %H:%M') if args.now else None)
