@@ -3,8 +3,19 @@
 資料產生器與輸入資料。
 
 ```bash
-cd data && python3 data_generate.py     # 需 pandas；輸出 ntu_p2p_bike_csv_data.zip、ntu_p2p_bike_massive.sql
+cd data
+python3 data_generate.py                           # 「現在」= 執行時間
+python3 data_generate.py --now "2026-12-04 15:00"  # 指定「現在」（台北時間），結果可重現
 ```
+
+需 pandas；輸出 `ntu_p2p_bike_csv_data.zip`、`ntu_p2p_bike_massive.sql`。
+
+## 「現在」與資料
+
+- 歷史為最近 30 個已結束的營運日；進行中的資料依「現在」產生。
+- 07:05–21:55：有開放中（Open）、借用中（Ongoing）與逾期未還（Unreturned、Overdue）。
+- 其餘時間：只有逾期未還，沒有 Open 與 Ongoing（開放時段最晚 22:00 結束）。22:00 後今天也算歷史。
+- 進行中資料只在產生當下正確；展示前請重新產生，或用 `--now` 搭配後端時鐘偏移。
 
 ## 輸入檔
 
