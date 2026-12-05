@@ -22,7 +22,7 @@ async function sessionUser(db, request) {
   if (!token) return null
   const { rows } = await db.query(`SELECT u.user_id
     FROM app_session s JOIN app_user u USING (user_id)
-    WHERE s.token_hash = $1 AND s.expires_at > statement_timestamp() AND u.status = 'Active'`, [tokenHash(token)])
+    WHERE s.token_hash = $1 AND s.expires_at > app_now() AND u.status = 'Active'`, [tokenHash(token)])
   return rows[0]?.user_id ?? null
 }
 
@@ -80,10 +80,10 @@ async function login(db, request, response) {
   if (!rows[0] || !await verifyPassword(password, rows[0].password_hash)) throw invalid
   const token = randomBytes(32).toString('hex')
   const previousToken = getToken(request)
-  await db.query('DELETE FROM app_session WHERE expires_at <= statement_timestamp() OR token_hash = $1',
+  await db.query('DELETE FROM app_session WHERE expires_at <= app_now() OR token_hash = $1',
     [previousToken ? tokenHash(previousToken) : null])
   await db.query(`INSERT INTO app_session (token_hash, user_id, expires_at)
-    VALUES ($1, $2, statement_timestamp() + $3 * INTERVAL '1 second')`, [tokenHash(token), id, sessionSeconds])
+    VALUES ($1, $2, app_now() + $3 * INTERVAL '1 second')`, [tokenHash(token), id, sessionSeconds])
   cookie(response, token, sessionSeconds)
   json(response, 200, await profile(db, id))
 }

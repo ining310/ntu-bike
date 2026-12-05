@@ -40,7 +40,7 @@ const slotSelect = `
       'features', ARRAY(SELECT f.feature FROM bike_feature f WHERE f.bike_id = b.bike_id ORDER BY f.feature)
     ) AS bike,
     EXISTS (SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.status IN ('Ongoing', 'Overdue')) AS in_use,
-    s.return_deadline <= statement_timestamp() AS expired
+    s.return_deadline <= app_now() AS expired
   FROM available_slot s
   JOIN bike b USING (bike_id)
   JOIN landmark l USING (landmark_id)
@@ -81,8 +81,8 @@ export function getSlot(db, slotId, position) {
 
 export async function listSlots(db, userId, position) {
   const { rows } = await db.query(`${slotSelect}
-    WHERE s.status = 'Open' AND s.open_at <= statement_timestamp()
-      AND statement_timestamp() < s.return_deadline AND b.status = 'Available'
+    WHERE s.status = 'Open' AND s.open_at <= app_now()
+      AND app_now() < s.return_deadline AND b.status = 'Available'
       AND o.status = 'Active' AND b.owner_id IS DISTINCT FROM $1
     ORDER BY s.slot_id`, [userId])
   return rows.map((row) => slotView(row, position))
@@ -95,7 +95,7 @@ const slotExists = () => new ApiError(409, 'SLOT_EXISTS', '此單車已有進行
 
 async function slotTimes(db, input) {
   const { rows: [times] } = await db.query(`WITH timing AS MATERIALIZED (
-      SELECT clock_timestamp() AS opened, $1::timestamptz AS deadline
+      SELECT app_now() AS opened, $1::timestamptz AS deadline
     )
     SELECT opened::text AS open_at, deadline::text AS return_deadline,
       (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
@@ -298,7 +298,7 @@ export async function returnBike(db, rentalId, userId, { lat, lng, photo }) {
       throw new ApiError(422, 'OUT_OF_RANGE', `目前位置距停放點 ${Math.round(distance)} 公尺，請移動至指定範圍內`, { distance })
     }
     await client.query('INSERT INTO rental_photo (rental_id, contents) VALUES ($1, $2)', [rentalId, contents])
-    const { rows } = await client.query(`UPDATE rental SET status = 'Returned', actual_return_at = clock_timestamp(),
+    const { rows } = await client.query(`UPDATE rental SET status = 'Returned', actual_return_at = app_now(),
       return_lat = $2, return_lng = $3, return_photo = $4 WHERE rental_id = $1 RETURNING to_jsonb(rental) AS rental`,
     [rentalId, lat, lng, `/api/rentals/${rentalId}/photo`])
     await client.query(`UPDATE available_slot SET status = 'Closed' WHERE slot_id = $1 AND
@@ -333,7 +333,7 @@ export async function rate(db, rentalId, userId, { score, comment }) {
   }
   const role = ownerId === userId ? 'Owner' : 'Borrower'
   const { rows } = await db.query(`INSERT INTO rating (rental_id, rater_role, score, comment, rated_at)
-    VALUES ($1, $2, $3, $4, clock_timestamp()) ON CONFLICT DO NOTHING RETURNING to_jsonb(rating) AS rating`,
+    VALUES ($1, $2, $3, $4, app_now()) ON CONFLICT DO NOTHING RETURNING to_jsonb(rating) AS rating`,
   [rentalId, role, score, comment.trim()])
   if (!rows[0]) throw new ApiError(409, 'DUPLICATE', '已評價過')
   return camel(rows[0].rating)
