@@ -1,5 +1,9 @@
 // 公開的 API 入口：包裝 impl.ts，回傳值一律複製，行為等同真實 API（呼叫端拿到的是快照，不會被後續操作即時改動）。
-import * as impl from './impl'
+import * as mock from './impl'
+import * as http from './http'
+
+export const usingBackend = import.meta.env.VITE_API !== 'mock'
+const impl: typeof mock = usingBackend ? http : mock
 
 export { ApiError, bikeTitle } from './impl'
 export type { LatLng, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from './impl'

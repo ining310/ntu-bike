@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Camera, ChevronLeft, ChevronRight, Clock, MapPin, ShieldCheck, Star } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, MapPin, Star } from 'lucide-react'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
@@ -100,8 +100,6 @@ export default function SlotDetailPage() {
               <InfoRow icon={<Avatar name={data.owner.userName} size={40} dark />} title={`車主 ${data.owner.userName}`} sub={`${data.owner.deptName} · 累計貢獻 ${data.owner.stats.contributionHours} 小時`} />
               <InfoRow icon={<Clock size={20} />} title={`今天 ${formatTime(data.slot.returnDeadline)} 前歸還`} sub="逾期將記錄為未歸還" />
               <InfoRow icon={<MapPin size={20} />} title={`容許還車範圍 ${data.slot.allowedRadius} 公尺`} sub="還車需拍照，並通過定位驗證" />
-              <InfoRow icon={<Camera size={20} />} title="取車後可查看上一棒還車照片" sub="借用成功後，將顯示解鎖密碼與尋車資訊" />
-              <InfoRow icon={<ShieldCheck size={20} />} title="免費互助，不涉及金錢" sub={`借車者信用評分需達 ${CREDIT_THRESHOLD.toFixed(1)}`} />
             </div>
 
             <div className="mt-5">

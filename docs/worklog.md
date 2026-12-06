@@ -53,3 +53,8 @@
 ## 2026-12-06
 - `data/data_generate.py`：「現在」改為執行時間，新增 `--now` 參數（原固定為 12/04 15:00）；逾期未還可發生在最近 5 天內；SQL 補上 `report`、`clearance_schedule` 序列同步。
 - `data/README.md`：補充 `--now` 與相關規則。
+
+## 2026-12-07
+- 前端串接後端（`feat/web-http`）：新增 `src/api/http.ts`；預設連線後端，`VITE_API=mock` 改用 mock。YouBike 站點、搜尋紀錄、停車熱力圖後端尚未提供，暫用 mock。
+- `vite.config.ts` 加 `/api` 轉發（保留 Host 供後端比對 Origin）；連線後端時隱藏「重設示範資料」；移除車輛詳情兩行說明。
+- 以 iPhone 尺寸瀏覽器對真後端驗證借車、解鎖、還車（照片與定位）、我的單車、紀錄、榮譽榜、檢舉與後台四頁，無主控台錯誤與 4xx／5xx。
