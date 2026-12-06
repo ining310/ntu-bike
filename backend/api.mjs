@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { decryptLockPassword, tokenHash, verifyPassword } from './security.mjs'
 import { listDepartments, lookupUserName, register } from './accounts.mjs'
 import { createBike, getBikeDetail, getSlotForEdit, listMyBikes, updateBike } from './bikes.mjs'
-import { clearanceAlerts, listLandmarks, myClearanceAlerts } from './catalog.mjs'
+import * as admin from './admin.mjs'
+import { clearanceAlerts, leaderboard, listLandmarks, myClearanceAlerts } from './catalog.mjs'
+import { adminListReports, createReport, listMyReports, reportPhoto, resolveReport } from './reports.mjs'
 import { closeSlot, updateSlot } from './slots.mjs'
 import {
   ApiError, activeRental, borrow, createSlot, getRental, getSlot, getSlotPhoto, listSlots, notFound, profile, queryPosition,
@@ -112,6 +114,12 @@ async function isAdmin(db, userId) {
   return (await db.query("SELECT 1 FROM app_user WHERE user_id = $1 AND role = 'Admin'", [userId])).rowCount > 0
 }
 
+async function requireAdmin(db, request) {
+  const userId = await requireUser(db, request)
+  if (!await isAdmin(db, userId)) throw new ApiError(403, 'FORBIDDEN', '無此權限')
+  return userId
+}
+
 export function createApiHandler(db) {
   let lastSweep = 0
   // 逾期處理：一般請求最多每 3 秒做一次；force 用於依賴時段狀態的寫入
@@ -173,6 +181,58 @@ export function createApiHandler(db) {
     }],
     ['PATCH', /^\/api\/bikes\/(\d+)$/, async (request, response, _url, id) => {
       json(response, 200, await updateBike(db, parseId(id), await requireUser(db, request), await readBody(request)))
+    }],
+    ['POST', /^\/api\/reports$/, async (request, response) => {
+      json(response, 201, await createReport(db, await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/reports$/, async (request, response) => json(response, 200, await listMyReports(db, await requireUser(db, request)))],
+    ['GET', /^\/api\/reports\/(\d+)\/photo$/, async (request, response, _url, id) => {
+      const userId = await requireUser(db, request)
+      jpeg(response, await reportPhoto(db, parseId(id), userId, await isAdmin(db, userId)))
+    }],
+    ['GET', /^\/api\/leaderboard$/, async (_request, response, url) => {
+      json(response, 200, await leaderboard(db, url.searchParams.get('kind')))
+    }],
+    ['GET', /^\/api\/admin\/reports$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await adminListReports(db))
+    }],
+    ['POST', /^\/api\/admin\/reports\/(\d+)\/resolve$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await resolveReport(db, parseId(id), (await readBody(request)).result)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/users$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.listUsers(db))
+    }],
+    ['POST', /^\/api\/admin\/users\/([a-z0-9-]{1,20})\/suspend$/i, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.suspendUser(db, id)
+      json(response, 200, null)
+    }],
+    ['POST', /^\/api\/admin\/landmarks$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.saveLandmark(db, await readBody(request)))
+    }],
+    ['POST', /^\/api\/admin\/landmarks\/(\d+)\/status$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.setLandmarkStatus(db, parseId(id), (await readBody(request)).status)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/schedules$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.listSchedules(db))
+    }],
+    ['POST', /^\/api\/admin\/schedules$/, async (request, response) => {
+      await requireAdmin(db, request)
+      await admin.saveSchedule(db, await readBody(request))
+      json(response, 200, null)
+    }],
+    ['POST', /^\/api\/admin\/schedules\/(\d+)\/status$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.setScheduleStatus(db, parseId(id), (await readBody(request)).status)
+      json(response, 200, null)
     }],
     ['GET', /^\/api\/rentals\/active$/, async (request, response) => {
       json(response, 200, await activeRental(db, await sessionUser(db, request)))

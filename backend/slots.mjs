@@ -1,6 +1,6 @@
 import { ApiError, camel, decodePhoto, deadlineFormat, notFound, validPosition } from './rentals.mjs'
 
-const inCampus = (lat, lng) => validPosition(lat, lng) && lat >= 25.0105 && lat <= 25.0245 && lng >= 121.5325 && lng <= 121.5475
+export const inCampus = (lat, lng) => validPosition(lat, lng) && lat >= 25.0105 && lat <= 25.0245 && lng >= 121.5325 && lng <= 121.5475
 
 // 尚未被借用的開放時段可修改；開始被借用後不可再改
 export async function updateSlot(db, slotId, userId, input) {
