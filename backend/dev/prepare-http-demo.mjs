@@ -16,7 +16,7 @@ try {
     if (updated.rowCount !== 1) throw new Error('Run backend/dev/seed_borrow.sql first')
   }
   const fixture = await client.query(
-    "UPDATE bike SET lock_password_encrypted = $1 WHERE owner_id = 'demo-owner' AND lock_password_hash = 'demo-placeholder' RETURNING bike_id",
+    "UPDATE bike SET lock_password_encrypted = $1 WHERE owner_id = 'demo-owner' RETURNING bike_id",
     [lock],
   )
   if (!fixture.rows.length) throw new Error('Run backend/dev/seed_borrow.sql first')

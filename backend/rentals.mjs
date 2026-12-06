@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 export class ApiError extends Error {
   constructor(status, code, message, data) {
     super(message)
@@ -9,7 +11,7 @@ export class ApiError extends Error {
 
 export const notFound = (message = '找不到此租借紀錄') => new ApiError(404, 'NOT_FOUND', message)
 
-function camel(row) {
+export function camel(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [
     key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()), value,
   ]))
@@ -22,7 +24,7 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
   return 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, a)))
 }
 
-function validPosition(lat, lng) {
+export function validPosition(lat, lng) {
   return Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
 }
 
@@ -40,7 +42,7 @@ const slotSelect = `
       'features', ARRAY(SELECT f.feature FROM bike_feature f WHERE f.bike_id = b.bike_id ORDER BY f.feature)
     ) AS bike,
     EXISTS (SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.status IN ('Ongoing', 'Overdue')) AS in_use,
-    s.return_deadline <= statement_timestamp() AS expired
+    s.return_deadline <= app_now() AS expired
   FROM available_slot s
   JOIN bike b USING (bike_id)
   JOIN landmark l USING (landmark_id)
@@ -81,8 +83,8 @@ export function getSlot(db, slotId, position) {
 
 export async function listSlots(db, userId, position) {
   const { rows } = await db.query(`${slotSelect}
-    WHERE s.status = 'Open' AND s.open_at <= statement_timestamp()
-      AND statement_timestamp() < s.return_deadline AND b.status = 'Available'
+    WHERE s.status = 'Open' AND s.open_at <= app_now()
+      AND app_now() < s.return_deadline AND b.status = 'Available'
       AND o.status = 'Active' AND b.owner_id IS DISTINCT FROM $1
     ORDER BY s.slot_id`, [userId])
   return rows.map((row) => slotView(row, position))
@@ -90,12 +92,12 @@ export async function listSlots(db, userId, position) {
     .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0))
 }
 
-const deadlineFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/
+export const deadlineFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/
 const slotExists = () => new ApiError(409, 'SLOT_EXISTS', '此單車已有進行中的開放時段，請待時段結束或完成還車')
 
 async function slotTimes(db, input) {
   const { rows: [times] } = await db.query(`WITH timing AS MATERIALIZED (
-      SELECT clock_timestamp() AS opened, $1::timestamptz AS deadline
+      SELECT app_now() AS opened, $1::timestamptz AS deadline
     )
     SELECT opened::text AS open_at, deadline::text AS return_deadline,
       (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
@@ -174,18 +176,21 @@ export async function createSlot(db, userId, input) {
   }
 }
 
+// 無實際照片時改用的示意照片
+export const placeholderPhoto = readFileSync(new URL('./assets/placeholder.jpg', import.meta.url))
+
 export async function getSlotPhoto(db, slotId, userId) {
-  const { rows: [photo] } = await db.query(`SELECT p.contents FROM slot_photo p
-    JOIN available_slot s USING (slot_id)
+  const { rows: [photo] } = await db.query(`SELECT p.contents FROM available_slot s
+    LEFT JOIN slot_photo p USING (slot_id)
     JOIN bike b USING (bike_id)
     JOIN app_user owner ON owner.user_id = b.owner_id
-    WHERE p.slot_id = $1 AND (
+    WHERE s.slot_id = $1 AND (
       (b.status = 'Available' AND owner.status = 'Active') OR b.owner_id = $2 OR EXISTS (
         SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.borrower_id = $2
       )
     )`, [slotId, userId])
   if (!photo) throw notFound('找不到此停放照片')
-  return photo.contents
+  return photo.contents ?? placeholderPhoto
 }
 
 const rentalSelect = `
@@ -227,7 +232,7 @@ export async function rentalRecord(db, rentalId, userId) {
   return { rental: camel(rows[0].rental), ownerId: rows[0].owner_id }
 }
 
-async function rentalView(db, rental) {
+export async function rentalView(db, rental) {
   const [slotData, borrower, ratings, previous] = await Promise.all([
     findSlot(db, rental.slotId, null, false),
     profile(db, rental.borrowerId),
@@ -270,7 +275,7 @@ export async function rentalHistory(db, userId, role) {
   return Promise.all(rows.map((row) => rentalView(db, camel(row.rental))))
 }
 
-function decodePhoto(photo, label = '還車照片') {
+export function decodePhoto(photo, label = '還車照片') {
   const match = typeof photo === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo)
   if (!match) throw new ApiError(400, 'PHOTO_REQUIRED', `請上傳 JPEG ${label}`)
   const bytes = Buffer.from(match[1], 'base64')
@@ -298,7 +303,7 @@ export async function returnBike(db, rentalId, userId, { lat, lng, photo }) {
       throw new ApiError(422, 'OUT_OF_RANGE', `目前位置距停放點 ${Math.round(distance)} 公尺，請移動至指定範圍內`, { distance })
     }
     await client.query('INSERT INTO rental_photo (rental_id, contents) VALUES ($1, $2)', [rentalId, contents])
-    const { rows } = await client.query(`UPDATE rental SET status = 'Returned', actual_return_at = clock_timestamp(),
+    const { rows } = await client.query(`UPDATE rental SET status = 'Returned', actual_return_at = app_now(),
       return_lat = $2, return_lng = $3, return_photo = $4 WHERE rental_id = $1 RETURNING to_jsonb(rental) AS rental`,
     [rentalId, lat, lng, `/api/rentals/${rentalId}/photo`])
     await client.query(`UPDATE available_slot SET status = 'Closed' WHERE slot_id = $1 AND
@@ -315,14 +320,14 @@ export async function returnBike(db, rentalId, userId, { lat, lng, photo }) {
 
 export async function returnPhoto(db, rentalId, userId) {
   const { rows } = await db.query(`SELECT photo.contents
-    FROM rental_photo photo JOIN rental r USING (rental_id)
+    FROM rental r LEFT JOIN rental_photo photo USING (rental_id)
     JOIN available_slot s USING (slot_id) JOIN bike b USING (bike_id)
-    WHERE r.rental_id = $1 AND (b.owner_id = $2 OR r.borrower_id = $2 OR EXISTS (
+    WHERE r.rental_id = $1 AND r.actual_return_at IS NOT NULL AND (b.owner_id = $2 OR r.borrower_id = $2 OR EXISTS (
       SELECT 1 FROM rental viewer
       WHERE viewer.slot_id = r.slot_id AND viewer.borrower_id = $2 AND viewer.start_at >= r.actual_return_at
     ))`, [rentalId, userId])
   if (!rows[0]) throw notFound('找不到此還車照片')
-  return rows[0].contents
+  return rows[0].contents ?? placeholderPhoto
 }
 
 export async function rate(db, rentalId, userId, { score, comment }) {
@@ -333,7 +338,7 @@ export async function rate(db, rentalId, userId, { score, comment }) {
   }
   const role = ownerId === userId ? 'Owner' : 'Borrower'
   const { rows } = await db.query(`INSERT INTO rating (rental_id, rater_role, score, comment, rated_at)
-    VALUES ($1, $2, $3, $4, clock_timestamp()) ON CONFLICT DO NOTHING RETURNING to_jsonb(rating) AS rating`,
+    VALUES ($1, $2, $3, $4, app_now()) ON CONFLICT DO NOTHING RETURNING to_jsonb(rating) AS rating`,
   [rentalId, role, score, comment.trim()])
   if (!rows[0]) throw new ApiError(409, 'DUPLICATE', '已評價過')
   return camel(rows[0].rating)

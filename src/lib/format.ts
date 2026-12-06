@@ -1,3 +1,5 @@
+import { now as clockNow, nowDate } from './clock'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export function formatTime(iso: string): string {
@@ -11,7 +13,7 @@ export function isSameDay(a: Date, b: Date): boolean {
 
 export function formatDateTime(iso: string): string {
   const d = new Date(iso)
-  const now = new Date()
+  const now = nowDate()
   const time = formatTime(iso)
   if (isSameDay(d, now)) return `今天 ${time}`
   const y = new Date(now)
@@ -26,7 +28,7 @@ export function formatDate(s: string): string {
 }
 
 export function relativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime()
+  const diff = clockNow() - new Date(iso).getTime()
   const min = Math.floor(diff / 60000)
   if (min < 1) return '剛剛'
   if (min < 60) return `${min} 分鐘前`
@@ -50,7 +52,7 @@ export function formatDuration(hours: number): string {
 }
 
 export function formatRemaining(deadlineIso: string): { text: string; late: boolean } {
-  const ms = new Date(deadlineIso).getTime() - Date.now()
+  const ms = new Date(deadlineIso).getTime() - clockNow()
   const late = ms < 0
   const abs = Math.abs(ms)
   const h = Math.floor(abs / 3600000)
@@ -65,7 +67,7 @@ export function toDateInput(d: Date): string {
 
 export function todayAt(hhmm: string): Date {
   const [h, m] = hhmm.split(':').map(Number)
-  const d = new Date()
+  const d = nowDate()
   d.setHours(h, m, 0, 0)
   return d
 }

@@ -1,6 +1,8 @@
 export const OPEN_HOUR = 7
 export const CLOSE_HOUR = 22
 export const CREDIT_THRESHOLD = 3.5 // 借車者評價低於此分數暫停借車資格
+export const TURNOVER_FAST = 30 // 換車率（輛／時）門檻，依 TDX 真實快照的分佈訂定
+export const TURNOVER_MID = 12
 export const MIN_RADIUS = 10
 export const MAX_RADIUS = 500
 export const DEFAULT_RADIUS = 50

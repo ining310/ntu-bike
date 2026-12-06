@@ -28,7 +28,7 @@ export interface User {
 export interface Bike {
   bikeId: number
   ownerId: string
-  lockPassword: string // 實際系統僅存雜湊值（Lock_Password_Hash）；mock 以明文模擬
+  lockPassword: string // 實際系統以加密儲存（Lock_Password_Encrypted），借用成功後才顯示；mock 以明文模擬
   lockPasswordUpdatedAt: string
   status: BikeStatus
   features: string[] // BIKE_FEATURE

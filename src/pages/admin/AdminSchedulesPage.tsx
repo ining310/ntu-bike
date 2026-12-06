@@ -3,6 +3,7 @@ import { CalendarClock, Plus } from 'lucide-react'
 import * as api from '../../api'
 import { errMsg, useApp } from '../../context/App'
 import { useAsync } from '../../lib/useAsync'
+import { nowDate } from '../../lib/clock'
 import { formatDate, toDateInput } from '../../lib/format'
 import { Button, EmptyState, ErrorState, Field, Input, Pill, Select, Sheet, Skeleton } from '../../components/ui'
 
@@ -49,7 +50,7 @@ export default function AdminSchedulesPage() {
     <div className="space-y-4 px-4 py-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted">依校方公告維護停放區淨空／拖吊排程</p>
-        <Button size="sm" disabled={!lms.data?.length} onClick={() => setDraft({ landmarkId: lms.data![0].landmarkId, scheduledDate: toDateInput(new Date()), startTime: '08:00', endTime: '12:00' })}>
+        <Button size="sm" disabled={!lms.data?.length} onClick={() => setDraft({ landmarkId: lms.data![0].landmarkId, scheduledDate: toDateInput(nowDate()), startTime: '08:00', endTime: '12:00' })}>
           <Plus size={16} />
           新增
         </Button>

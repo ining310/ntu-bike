@@ -2,11 +2,12 @@ import { Zap } from 'lucide-react'
 import type { StationView } from '../types'
 import { formatDistanceShort, walkMinutes } from '../lib/geo'
 import { formatTime } from '../lib/format'
+import { TURNOVER_FAST, TURNOVER_MID } from '../lib/config'
 
 /** 換車率高 = 站點借還頻繁，較容易借到車或還到位 */
 export function turnoverLabel(rate: number): { text: string; tone: 'good' | 'neutral' | 'warn' } {
-  if (rate >= 6) return { text: '換車快', tone: 'good' }
-  if (rate >= 3) return { text: '換車中等', tone: 'neutral' }
+  if (rate >= TURNOVER_FAST) return { text: '換車快', tone: 'good' }
+  if (rate >= TURNOVER_MID) return { text: '換車中等', tone: 'neutral' }
   return { text: '換車慢', tone: 'warn' }
 }
 

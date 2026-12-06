@@ -53,3 +53,16 @@
 ## 2026-12-06
 - `data/data_generate.py`：「現在」改為執行時間，新增 `--now` 參數（原固定為 12/04 15:00）；逾期未還可發生在最近 5 天內；SQL 補上 `report`、`clearance_schedule` 序列同步。
 - `data/README.md`：補充 `--now` 與相關規則。
+- 後端資料庫：migration 005 補齊 clearance_schedule、report、ybike_station、ybike_history 四張表、`sweep_slots` 逾期處理與 `app_now()` 應用程式時鐘；新增 `db:migrate`、`db:clock`、`db:postload`（使用者統一 demo1234、單車鎖碼隨機加密）。
+- 後端 API 由 16 個增至 43 個：帳號與註冊、地標、淨空提醒、單車與開放時段管理、檢舉、榮譽榜、後台（檢舉、使用者、地標、淨空排程）。
+- 大鎖密碼只保留 `lock_password_encrypted`（計畫書的雜湊欄位無法支援借車後顯示），仍為 Not Null；產生器改輸出空字串佔位。
+- README 改寫為安裝、啟動與示範步驟。
+
+## 2026-12-07
+- 前端串接後端（`feat/web-http`）：新增 `src/api/http.ts`；預設連線後端，`VITE_API=mock` 改用 mock。YouBike 站點、搜尋紀錄、停車熱力圖後端尚未提供，暫用 mock。
+- `vite.config.ts` 加 `/api` 轉發（保留 Host 供後端比對 Origin）；連線後端時隱藏「重設示範資料」；移除車輛詳情兩行說明。
+- 以 iPhone 尺寸瀏覽器對真後端驗證借車、解鎖、還車（照片與定位）、我的單車、紀錄、榮譽榜、檢舉與後台四頁，無主控台錯誤與 4xx／5xx。
+- 照片：產生器只填檔名、無照片內容，載入後處理改為後端路徑；後端在有權限但無照片時回傳示意照片（權限條件不變）。
+- 前端時間與後端同步：新增 `GET /api/time`，前端啟動時對時，倒數、相對時間與上架期限皆以後端時間為準（後端時鐘平移時畫面一致）。
+- YouBike 歷史快照由 07:00–22:00 改為整天（232,956 筆，每站 1,438 筆），來源為 TDX 2026-10-20；與原檔逐行核對一致，更新 `data/README.md`。
+- YouBike：新增 `GET /api/stations`，歷史快照以同一時刻重播，LAG 視窗函式計算近 2 小時換車率；換車快／慢門檻改為 30／12 輛每小時（依真實分佈），mock 同步放大。

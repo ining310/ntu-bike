@@ -1,5 +1,9 @@
 // 公開的 API 入口：包裝 impl.ts，回傳值一律複製，行為等同真實 API（呼叫端拿到的是快照，不會被後續操作即時改動）。
-import * as impl from './impl'
+import * as mock from './impl'
+import * as http from './http'
+
+export const usingBackend = import.meta.env.VITE_API !== 'mock'
+const impl: typeof mock = usingBackend ? http : mock
 
 export { ApiError, bikeTitle } from './impl'
 export type { LatLng, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from './impl'
@@ -7,6 +11,7 @@ export type { LatLng, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from 
 export const login: typeof impl.login = ((...a: Parameters<typeof impl.login>) => impl.login(...a).then((r) => structuredClone(r))) as typeof impl.login
 export const register: typeof impl.register = ((...a: Parameters<typeof impl.register>) => impl.register(...a).then((r) => structuredClone(r))) as typeof impl.register
 export const logout: typeof impl.logout = ((...a: Parameters<typeof impl.logout>) => impl.logout(...a).then((r) => structuredClone(r))) as typeof impl.logout
+export const getServerTime: typeof impl.getServerTime = ((...a: Parameters<typeof impl.getServerTime>) => impl.getServerTime(...a).then((r) => structuredClone(r))) as typeof impl.getServerTime
 export const getSessionUser: typeof impl.getSessionUser = ((...a: Parameters<typeof impl.getSessionUser>) => impl.getSessionUser(...a).then((r) => structuredClone(r))) as typeof impl.getSessionUser
 export const listDepartments: typeof impl.listDepartments = ((...a: Parameters<typeof impl.listDepartments>) => impl.listDepartments(...a).then((r) => structuredClone(r))) as typeof impl.listDepartments
 export const getProfile: typeof impl.getProfile = ((...a: Parameters<typeof impl.getProfile>) => impl.getProfile(...a).then((r) => structuredClone(r))) as typeof impl.getProfile

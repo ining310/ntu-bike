@@ -1,5 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { decryptLockPassword, tokenHash, verifyPassword } from './security.mjs'
+import { listDepartments, lookupUserName, register } from './accounts.mjs'
+import { createBike, getBikeDetail, getSlotForEdit, listMyBikes, updateBike } from './bikes.mjs'
+import * as admin from './admin.mjs'
+import { clearanceAlerts, leaderboard, listLandmarks, myClearanceAlerts } from './catalog.mjs'
+import { stations } from './ybike.mjs'
+import { adminListReports, createReport, listMyReports, reportPhoto, resolveReport } from './reports.mjs'
+import { closeSlot, updateSlot } from './slots.mjs'
 import {
   ApiError, activeRental, borrow, createSlot, getRental, getSlot, getSlotPhoto, listSlots, notFound, profile, queryPosition,
   rate, rentalHistory, returnBike, returnPhoto, reviews,
@@ -22,7 +29,7 @@ async function sessionUser(db, request) {
   if (!token) return null
   const { rows } = await db.query(`SELECT u.user_id
     FROM app_session s JOIN app_user u USING (user_id)
-    WHERE s.token_hash = $1 AND s.expires_at > statement_timestamp() AND u.status = 'Active'`, [tokenHash(token)])
+    WHERE s.token_hash = $1 AND s.expires_at > app_now() AND u.status = 'Active'`, [tokenHash(token)])
   return rows[0]?.user_id ?? null
 }
 
@@ -68,24 +75,28 @@ function parseId(input) {
   return value
 }
 
+async function startSession(db, request, response, userId) {
+  const token = randomBytes(32).toString('hex')
+  const previousToken = getToken(request)
+  await db.query('DELETE FROM app_session WHERE expires_at <= app_now() OR token_hash = $1',
+    [previousToken ? tokenHash(previousToken) : null])
+  await db.query(`INSERT INTO app_session (token_hash, user_id, expires_at)
+    VALUES ($1, $2, app_now() + $3 * INTERVAL '1 second')`, [tokenHash(token), userId, sessionSeconds])
+  cookie(response, token, sessionSeconds)
+  json(response, 200, await profile(db, userId))
+}
+
 async function login(db, request, response) {
   const { userId, password } = await readBody(request)
   const invalid = new ApiError(401, 'INVALID_CREDENTIALS', '學號或密碼不正確')
   if (typeof userId !== 'string' || userId.trim().length > 20 || typeof password !== 'string' || password.length > 256) {
     throw invalid
   }
-  const id = userId.trim()
-  const { rows } = await db.query(`SELECT user_id, password_hash FROM app_user
-    WHERE user_id = $1 AND status = 'Active'`, [id])
+  const { rows } = await db.query(`SELECT user_id, password_hash, status FROM app_user
+    WHERE lower(user_id) = lower($1)`, [userId.trim()])
   if (!rows[0] || !await verifyPassword(password, rows[0].password_hash)) throw invalid
-  const token = randomBytes(32).toString('hex')
-  const previousToken = getToken(request)
-  await db.query('DELETE FROM app_session WHERE expires_at <= statement_timestamp() OR token_hash = $1',
-    [previousToken ? tokenHash(previousToken) : null])
-  await db.query(`INSERT INTO app_session (token_hash, user_id, expires_at)
-    VALUES ($1, $2, statement_timestamp() + $3 * INTERVAL '1 second')`, [tokenHash(token), id, sessionSeconds])
-  cookie(response, token, sessionSeconds)
-  json(response, 200, await profile(db, id))
+  if (rows[0].status !== 'Active') throw new ApiError(403, 'SUSPENDED', '此帳號已停權，如有疑問請聯絡業務經營團隊')
+  await startSession(db, request, response, rows[0].user_id)
 }
 
 async function lockPassword(db, rentalId, userId) {
@@ -99,7 +110,26 @@ async function lockPassword(db, rentalId, userId) {
   return decryptLockPassword(rows[0].lock_password_encrypted)
 }
 
+async function isAdmin(db, userId) {
+  if (!userId) return false
+  return (await db.query("SELECT 1 FROM app_user WHERE user_id = $1 AND role = 'Admin'", [userId])).rowCount > 0
+}
+
+async function requireAdmin(db, request) {
+  const userId = await requireUser(db, request)
+  if (!await isAdmin(db, userId)) throw new ApiError(403, 'FORBIDDEN', '無此權限')
+  return userId
+}
+
 export function createApiHandler(db) {
+  let lastSweep = 0
+  // 逾期處理：一般請求最多每 3 秒做一次；force 用於依賴時段狀態的寫入
+  async function sweep(force = false) {
+    if (!force && Date.now() - lastSweep < 3000) return
+    lastSweep = Date.now()
+    await db.query('SELECT sweep_slots()')
+  }
+
   const routes = [
     ['POST', /^\/api\/auth\/login$/, (request, response) => login(db, request, response)],
     ['POST', /^\/api\/auth\/logout$/, async (request, response) => {
@@ -112,11 +142,17 @@ export function createApiHandler(db) {
       const userId = await sessionUser(db, request)
       json(response, 200, userId ? await profile(db, userId) : null)
     }],
+    ['GET', /^\/api\/stations$/, async (_request, response) => json(response, 200, await stations(db))],
+    ['GET', /^\/api\/time$/, async (_request, response) => {
+      json(response, 200, { now: (await db.query('SELECT app_now() AS now')).rows[0].now })
+    }],
     ['GET', /^\/api\/slots$/, async (request, response, url) => {
       json(response, 200, await listSlots(db, await sessionUser(db, request), queryPosition(url.searchParams)))
     }],
     ['POST', /^\/api\/slots$/, async (request, response) => {
-      json(response, 201, await createSlot(db, await requireUser(db, request), await readBody(request)))
+      const userId = await requireUser(db, request)
+      await sweep(true)
+      json(response, 201, await createSlot(db, userId, await readBody(request)))
     }],
     ['GET', /^\/api\/slots\/(\d+)$/, async (_request, response, url, id) => {
       json(response, 200, await getSlot(db, parseId(id), queryPosition(url.searchParams)))
@@ -126,6 +162,82 @@ export function createApiHandler(db) {
     }],
     ['POST', /^\/api\/slots\/(\d+)\/borrow$/, async (request, response, _url, id) => {
       json(response, 201, await borrow(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['GET', /^\/api\/slots\/(\d+)\/edit$/, async (request, response, _url, id) => {
+      json(response, 200, await getSlotForEdit(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['PATCH', /^\/api\/slots\/(\d+)$/, async (request, response, _url, id) => {
+      const userId = await requireUser(db, request)
+      await sweep(true)
+      json(response, 200, await updateSlot(db, parseId(id), userId, await readBody(request)))
+    }],
+    ['POST', /^\/api\/slots\/(\d+)\/close$/, async (request, response, _url, id) => {
+      const userId = await requireUser(db, request)
+      await sweep(true)
+      await closeSlot(db, parseId(id), userId)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/bikes$/, async (request, response) => json(response, 200, await listMyBikes(db, await requireUser(db, request)))],
+    ['POST', /^\/api\/bikes$/, async (request, response) => {
+      json(response, 201, await createBike(db, await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/bikes\/(\d+)$/, async (request, response, _url, id) => {
+      json(response, 200, await getBikeDetail(db, parseId(id), await requireUser(db, request)))
+    }],
+    ['PATCH', /^\/api\/bikes\/(\d+)$/, async (request, response, _url, id) => {
+      json(response, 200, await updateBike(db, parseId(id), await requireUser(db, request), await readBody(request)))
+    }],
+    ['POST', /^\/api\/reports$/, async (request, response) => {
+      json(response, 201, await createReport(db, await requireUser(db, request), await readBody(request)))
+    }],
+    ['GET', /^\/api\/reports$/, async (request, response) => json(response, 200, await listMyReports(db, await requireUser(db, request)))],
+    ['GET', /^\/api\/reports\/(\d+)\/photo$/, async (request, response, _url, id) => {
+      const userId = await requireUser(db, request)
+      jpeg(response, await reportPhoto(db, parseId(id), userId, await isAdmin(db, userId)))
+    }],
+    ['GET', /^\/api\/leaderboard$/, async (_request, response, url) => {
+      json(response, 200, await leaderboard(db, url.searchParams.get('kind')))
+    }],
+    ['GET', /^\/api\/admin\/reports$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await adminListReports(db))
+    }],
+    ['POST', /^\/api\/admin\/reports\/(\d+)\/resolve$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await resolveReport(db, parseId(id), (await readBody(request)).result)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/users$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.listUsers(db))
+    }],
+    ['POST', /^\/api\/admin\/users\/([a-z0-9-]{1,20})\/suspend$/i, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.suspendUser(db, id)
+      json(response, 200, null)
+    }],
+    ['POST', /^\/api\/admin\/landmarks$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.saveLandmark(db, await readBody(request)))
+    }],
+    ['POST', /^\/api\/admin\/landmarks\/(\d+)\/status$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.setLandmarkStatus(db, parseId(id), (await readBody(request)).status)
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/schedules$/, async (request, response) => {
+      await requireAdmin(db, request)
+      json(response, 200, await admin.listSchedules(db))
+    }],
+    ['POST', /^\/api\/admin\/schedules$/, async (request, response) => {
+      await requireAdmin(db, request)
+      await admin.saveSchedule(db, await readBody(request))
+      json(response, 200, null)
+    }],
+    ['POST', /^\/api\/admin\/schedules\/(\d+)\/status$/, async (request, response, _url, id) => {
+      await requireAdmin(db, request)
+      await admin.setScheduleStatus(db, parseId(id), (await readBody(request)).status)
+      json(response, 200, null)
     }],
     ['GET', /^\/api\/rentals\/active$/, async (request, response) => {
       json(response, 200, await activeRental(db, await sessionUser(db, request)))
@@ -150,6 +262,24 @@ export function createApiHandler(db) {
     ['POST', /^\/api\/rentals\/(\d+)\/ratings$/, async (request, response, _url, id) => {
       json(response, 201, await rate(db, parseId(id), await requireUser(db, request), await readBody(request)))
     }],
+    ['POST', /^\/api\/auth\/register$/, async (request, response) => {
+      await startSession(db, request, response, await register(db, await readBody(request)))
+    }],
+    ['GET', /^\/api\/departments$/, async (_request, response) => json(response, 200, await listDepartments(db))],
+    ['GET', /^\/api\/landmarks$/, async (request, response, url) => {
+      const includeDeleted = url.searchParams.get('includeDeleted') === '1' && await isAdmin(db, await sessionUser(db, request))
+      json(response, 200, await listLandmarks(db, includeDeleted))
+    }],
+    ['GET', /^\/api\/landmarks\/(\d+)\/clearance-alerts$/, async (_request, response, _url, id) => {
+      json(response, 200, await clearanceAlerts(db, parseId(id)))
+    }],
+    ['GET', /^\/api\/clearance-alerts$/, async (request, response) => {
+      json(response, 200, await myClearanceAlerts(db, await requireUser(db, request)))
+    }],
+    ['GET', /^\/api\/lookup\/user-name$/, async (request, response, url) => {
+      await requireUser(db, request)
+      json(response, 200, await lookupUserName(db, url.searchParams.get('userId')))
+    }],
     ['GET', /^\/api\/users\/([a-z0-9-]{1,20})$/i, async (_request, response, _url, id) => {
       const user = await profile(db, id)
       if (!user || user.status !== 'Active') throw notFound('查無此使用者')
@@ -166,7 +296,7 @@ export function createApiHandler(db) {
     response.setHeader('Cache-Control', 'no-store')
     response.setHeader('X-Content-Type-Options', 'nosniff')
     try {
-      if (request.method === 'POST') {
+      if (request.method === 'POST' || request.method === 'PATCH') {
         if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) {
           throw new ApiError(415, 'INVALID', '請使用 JSON 格式')
         }
@@ -175,6 +305,7 @@ export function createApiHandler(db) {
           throw new ApiError(403, 'FORBIDDEN', '請由系統網站發出請求')
         }
       }
+      await sweep()
       const url = new URL(request.url, 'http://local.invalid')
       for (const [method, pattern, handler] of routes) {
         if (request.method !== method) continue
