@@ -2,27 +2,41 @@
 
 資料庫管理（115-1）期末專案，第 21 組。學生把閒置的私人單車開放給同學即時接力借用，不涉及金錢，以雙向信用評分維持責任感。服務範圍為國立臺灣大學校本部。
 
-目前為**前端第一版**，資料為 mock（localStorage），後端與資料庫之後接入。
+前端 React＋Vite，後端 Node.js，關聯式資料庫 PostgreSQL；前後端以 `/api` 溝通。
 
 ## 安裝與執行
-需要 Node.js 20 以上。
+需要 Node.js 20 以上、PostgreSQL 14 以上、Python 3（含 pandas）。
 
 ```bash
-npm install
-npm run dev      # 開啟終端機顯示的網址（手機瀏覽器可用區網位址）
-npm run build    # 型別檢查與正式建置
+npm install && npm --prefix backend install
+
+# 1. 資料庫與環境變數（載入資料與啟動後端須使用同一個 NTUBIKE_LOCK_KEY）
+createdb ntu_bike
+export NTUBIKE_DATABASE_URL=postgresql://localhost/ntu_bike
+export NTUBIKE_LOCK_KEY=$(openssl rand -hex 32)
+
+# 2. 建立資料表、產生並載入資料（約 1 分鐘）
+npm run db:migrate
+(cd data && python3 data_generate.py)
+psql "$NTUBIKE_DATABASE_URL" -f data/ntu_p2p_bike_massive.sql
+npm run db:postload
+
+# 3. 啟動
+npm --prefix backend start     # 後端 http://127.0.0.1:3001（須在上面設定環境變數的終端機）
+npm run dev                    # 前端，另開終端機；開啟其顯示的網址
 ```
 
-## 示範
-登入頁下方有示範帳號（密碼皆為 `demo1234`）：
-- `B12901001` 王小明：同時是車主與借車者，有開放中的單車與借用紀錄。
-- `B11501007` 吳冠廷：借車者信用偏低，借車會被擋下。
-- `admin01`：業務經營者，進入後台。
+`npm run build` 為型別檢查與正式建置。不連後端、只看前端假資料：`VITE_API=mock npm run dev`。
 
-簡短示例：以王小明登入 → 地圖點選附近單車 → 立即借用 → 查看大鎖密碼 → 還車（帳號頁開啟「展示模式」可略過營運時間並模擬定位）→ 給予評價。
+## 示範
+- 後端模式：任一使用者學號皆可登入，密碼 `demo1234`。業務經營者（後台）：`B11611044`。營運時間為 07:00–22:00，其餘時間沒有可借的車。
+- 假資料模式：`B12901001` 王小明（車主與借車者）、`B11501007` 吳冠廷（信用偏低，借車被擋下）、`admin01`（後台）。
+
+簡短示例：登入 → 地圖點選附近單車 → 立即借用 → 查看大鎖密碼 → 還車（拍照並通過定位驗證）→ 給予評價。
+
+展示或錄影時若要假裝成其他時間：`npm run db:clock -- "2026-12-16 15:00"`，重啟後端並重新整理頁面（`--reset` 還原）。
 
 ## 結構
-- `src/api/`：資料入口（目前 mock）；`src/types/`：型別（依資料字典）。
-- `src/pages/`、`src/components/`：畫面與元件。
-- `docs/screens_and_navigation.md`：畫面分工與決策；`docs/worklog.md`：工作紀錄。
-- `ref/`：計畫書與課程說明。
+- `src/`：前端；`src/api/` 為資料入口（`http.ts` 真後端、`impl.ts` 假資料）。
+- `backend/`：API 與 `migrations/`；`data/`：資料產生器與輸入資料。
+- `docs/worklog.md`：工作紀錄；`ref/`：計畫書與課程說明。

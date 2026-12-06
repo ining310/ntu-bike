@@ -53,6 +53,10 @@
 ## 2026-12-06
 - `data/data_generate.py`：「現在」改為執行時間，新增 `--now` 參數（原固定為 12/04 15:00）；逾期未還可發生在最近 5 天內；SQL 補上 `report`、`clearance_schedule` 序列同步。
 - `data/README.md`：補充 `--now` 與相關規則。
+- 後端資料庫：migration 005 補齊 clearance_schedule、report、ybike_station、ybike_history 四張表、`sweep_slots` 逾期處理與 `app_now()` 應用程式時鐘；新增 `db:migrate`、`db:clock`、`db:postload`（使用者統一 demo1234、單車鎖碼隨機加密）。
+- 後端 API 由 16 個增至 43 個：帳號與註冊、地標、淨空提醒、單車與開放時段管理、檢舉、榮譽榜、後台（檢舉、使用者、地標、淨空排程）。
+- 大鎖密碼只保留 `lock_password_encrypted`（計畫書的雜湊欄位無法支援借車後顯示），仍為 Not Null；產生器改輸出空字串佔位。
+- README 改寫為安裝、啟動與示範步驟。
 
 ## 2026-12-07
 - 前端串接後端（`feat/web-http`）：新增 `src/api/http.ts`；預設連線後端，`VITE_API=mock` 改用 mock。YouBike 站點、搜尋紀錄、停車熱力圖後端尚未提供，暫用 mock。
