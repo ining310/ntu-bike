@@ -1,6 +1,7 @@
 // 載入產生器的 SQL 後執行：把佔位的密碼換成可用的值（可重複執行）
 //   使用者：password_hash 改為 demo1234 的 scrypt 雜湊（每人鹽不同）
 //   單車：lock_password_encrypted 填入隨機 4 碼的加密值
+//   照片：產生器只填檔名，改為後端路徑（沒有照片內容時由後端回傳示意照片）
 import { randomInt } from 'node:crypto'
 import pg from 'pg'
 import { encryptLockPassword, hashPassword } from '../security.mjs'
@@ -27,8 +28,16 @@ try {
      FROM unnest($1::bigint[], $2::text[]) AS v(id, lock)
      WHERE b.bike_id = v.id AND b.lock_password_encrypted = ''`,
     [bikes.map((b) => b.bike_id), locks])
+  let photos = 0
+  for (const sql of [
+    `UPDATE available_slot SET init_photo = '/api/slots/' || slot_id || '/photo' WHERE init_photo NOT LIKE '/api/%'`,
+    `UPDATE rental SET return_photo = '/api/rentals/' || rental_id || '/photo'
+      WHERE return_photo IS NOT NULL AND return_photo NOT LIKE '/api/%'`,
+    `UPDATE report SET evidence_photo = '/api/reports/' || report_id || '/photo'
+      WHERE evidence_photo IS NOT NULL AND evidence_photo NOT LIKE '/api/%'`,
+  ]) photos += (await client.query(sql)).rowCount
   await client.query('COMMIT')
-  console.log(`已設定 ${users.length} 位使用者（密碼 demo1234）與 ${bikes.length} 台單車的大鎖密碼`)
+  console.log(`已設定 ${users.length} 位使用者（密碼 demo1234）、${bikes.length} 台單車的大鎖密碼與 ${photos} 筆照片路徑`)
 } catch (error) {
   await client.query('ROLLBACK').catch(() => {})
   throw error

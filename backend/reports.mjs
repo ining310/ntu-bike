@@ -1,4 +1,4 @@
-import { ApiError, camel, decodePhoto, notFound } from './rentals.mjs'
+import { ApiError, camel, decodePhoto, notFound, placeholderPhoto } from './rentals.mjs'
 
 const types = ['Abandoned', 'Vandalism', 'Password_Leak', 'Other']
 
@@ -58,10 +58,10 @@ export async function adminListReports(db) {
 }
 
 export async function reportPhoto(db, reportId, userId, isAdmin) {
-  const { rows } = await db.query(`SELECT p.contents FROM report_photo p JOIN report r USING (report_id)
-    WHERE p.report_id = $1 AND ($3::boolean OR r.reporter_id = $2)`, [reportId, userId, isAdmin])
+  const { rows } = await db.query(`SELECT p.contents FROM report r LEFT JOIN report_photo p USING (report_id)
+    WHERE r.report_id = $1 AND r.evidence_photo IS NOT NULL AND ($3::boolean OR r.reporter_id = $2)`, [reportId, userId, isAdmin])
   if (!rows[0]) throw notFound('找不到此證據照片')
-  return rows[0].contents
+  return rows[0].contents ?? placeholderPhoto
 }
 
 // 成立：被檢舉者停權並登出；駁回：僅結案

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 export class ApiError extends Error {
   constructor(status, code, message, data) {
     super(message)
@@ -174,18 +176,21 @@ export async function createSlot(db, userId, input) {
   }
 }
 
+// 無實際照片時改用的示意照片
+export const placeholderPhoto = readFileSync(new URL('./assets/placeholder.jpg', import.meta.url))
+
 export async function getSlotPhoto(db, slotId, userId) {
-  const { rows: [photo] } = await db.query(`SELECT p.contents FROM slot_photo p
-    JOIN available_slot s USING (slot_id)
+  const { rows: [photo] } = await db.query(`SELECT p.contents FROM available_slot s
+    LEFT JOIN slot_photo p USING (slot_id)
     JOIN bike b USING (bike_id)
     JOIN app_user owner ON owner.user_id = b.owner_id
-    WHERE p.slot_id = $1 AND (
+    WHERE s.slot_id = $1 AND (
       (b.status = 'Available' AND owner.status = 'Active') OR b.owner_id = $2 OR EXISTS (
         SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.borrower_id = $2
       )
     )`, [slotId, userId])
   if (!photo) throw notFound('找不到此停放照片')
-  return photo.contents
+  return photo.contents ?? placeholderPhoto
 }
 
 const rentalSelect = `
@@ -315,14 +320,14 @@ export async function returnBike(db, rentalId, userId, { lat, lng, photo }) {
 
 export async function returnPhoto(db, rentalId, userId) {
   const { rows } = await db.query(`SELECT photo.contents
-    FROM rental_photo photo JOIN rental r USING (rental_id)
+    FROM rental r LEFT JOIN rental_photo photo USING (rental_id)
     JOIN available_slot s USING (slot_id) JOIN bike b USING (bike_id)
-    WHERE r.rental_id = $1 AND (b.owner_id = $2 OR r.borrower_id = $2 OR EXISTS (
+    WHERE r.rental_id = $1 AND r.actual_return_at IS NOT NULL AND (b.owner_id = $2 OR r.borrower_id = $2 OR EXISTS (
       SELECT 1 FROM rental viewer
       WHERE viewer.slot_id = r.slot_id AND viewer.borrower_id = $2 AND viewer.start_at >= r.actual_return_at
     ))`, [rentalId, userId])
   if (!rows[0]) throw notFound('找不到此還車照片')
-  return rows[0].contents
+  return rows[0].contents ?? placeholderPhoto
 }
 
 export async function rate(db, rentalId, userId, { score, comment }) {
