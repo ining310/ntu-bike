@@ -9,7 +9,7 @@ export class ApiError extends Error {
 
 export const notFound = (message = '找不到此租借紀錄') => new ApiError(404, 'NOT_FOUND', message)
 
-function camel(row) {
+export function camel(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [
     key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()), value,
   ]))
@@ -22,7 +22,7 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
   return 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, a)))
 }
 
-function validPosition(lat, lng) {
+export function validPosition(lat, lng) {
   return Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
 }
 
@@ -90,7 +90,7 @@ export async function listSlots(db, userId, position) {
     .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0))
 }
 
-const deadlineFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/
+export const deadlineFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/
 const slotExists = () => new ApiError(409, 'SLOT_EXISTS', '此單車已有進行中的開放時段，請待時段結束或完成還車')
 
 async function slotTimes(db, input) {
@@ -227,7 +227,7 @@ export async function rentalRecord(db, rentalId, userId) {
   return { rental: camel(rows[0].rental), ownerId: rows[0].owner_id }
 }
 
-async function rentalView(db, rental) {
+export async function rentalView(db, rental) {
   const [slotData, borrower, ratings, previous] = await Promise.all([
     findSlot(db, rental.slotId, null, false),
     profile(db, rental.borrowerId),
@@ -270,7 +270,7 @@ export async function rentalHistory(db, userId, role) {
   return Promise.all(rows.map((row) => rentalView(db, camel(row.rental))))
 }
 
-function decodePhoto(photo, label = '還車照片') {
+export function decodePhoto(photo, label = '還車照片') {
   const match = typeof photo === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo)
   if (!match) throw new ApiError(400, 'PHOTO_REQUIRED', `請上傳 JPEG ${label}`)
   const bytes = Buffer.from(match[1], 'base64')
