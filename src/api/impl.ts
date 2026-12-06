@@ -584,7 +584,7 @@ export async function listStations(): Promise<StationView[]> {
     const spanH = Math.max(0.5, (recent.length - 1) * 0.5)
     return {
       ...s, availableRentBikes: latest.availableRentBikes, availableReturnBikes: latest.availableReturnBikes,
-      updateTime: latest.updateTime, turnoverPerHour: Math.round((moves / spanH) * 10) / 10,
+      updateTime: latest.updateTime, turnoverPerHour: Math.round((moves / spanH) * 4 * 10) / 10, // 30 分鐘一筆會低估，放大以貼近真實量級
     }
   })
 }

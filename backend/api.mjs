@@ -4,6 +4,7 @@ import { listDepartments, lookupUserName, register } from './accounts.mjs'
 import { createBike, getBikeDetail, getSlotForEdit, listMyBikes, updateBike } from './bikes.mjs'
 import * as admin from './admin.mjs'
 import { clearanceAlerts, leaderboard, listLandmarks, myClearanceAlerts } from './catalog.mjs'
+import { stations } from './ybike.mjs'
 import { adminListReports, createReport, listMyReports, reportPhoto, resolveReport } from './reports.mjs'
 import { closeSlot, updateSlot } from './slots.mjs'
 import {
@@ -141,6 +142,7 @@ export function createApiHandler(db) {
       const userId = await sessionUser(db, request)
       json(response, 200, userId ? await profile(db, userId) : null)
     }],
+    ['GET', /^\/api\/stations$/, async (_request, response) => json(response, 200, await stations(db))],
     ['GET', /^\/api\/time$/, async (_request, response) => {
       json(response, 200, { now: (await db.query('SELECT app_now() AS now')).rows[0].now })
     }],

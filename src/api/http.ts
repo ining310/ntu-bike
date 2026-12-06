@@ -2,7 +2,7 @@
 // 商業規則由後端驗證；此處只負責呼叫、錯誤轉換與型別對應。
 import type {
   AdminUserView, AvailableSlot, Bike, BikeStatus, BikeView, ClearanceAlert, ClearanceSchedule, Department, LeaderRow, Landmark,
-  Rating, Rental, RentalView, Report, ReportType, ReportView, ReviewItem, ScheduleStatus, SlotView, UserProfile,
+  Rating, Rental, RentalView, Report, ReportType, ReportView, ReviewItem, ScheduleStatus, SlotView, StationView, UserProfile,
 } from '../types'
 import { ApiError, bikeTitle } from './impl'
 import type { LatLng, SlotInput } from './impl'
@@ -102,7 +102,9 @@ export const closeSlot = async (slotId: number): Promise<void> => {
 export const getClearanceAlerts = (landmarkId: number) => call<ClearanceAlert[]>('GET', `/landmarks/${landmarkId}/clearance-alerts`)
 export const listMyClearanceAlerts = () => call<ClearanceAlert[]>('GET', '/clearance-alerts')
 
-/* ---------------- 檢舉、榜單 ---------------- */
+/* ---------------- YouBike、檢舉、榜單 ---------------- */
+
+export const listStations = () => call<StationView[]>('GET', '/stations')
 
 export const createReport = (input: { targetId: string; rentalId: number | null; reportType: ReportType; evidencePhoto: string | null }) => call<Report>('POST', '/reports', input)
 export const listMyReports = () => call<ReportView[]>('GET', '/reports')
@@ -138,6 +140,6 @@ export async function devResetData(): Promise<void> {
 
 /* ---------------- 後端尚未提供，暫時使用 mock ---------------- */
 
-export { listStations, listRecentSearches, addRecentSearch, clearRecentSearches, getParkingDemand, getParkingScore } from './impl'
+export { listRecentSearches, addRecentSearch, clearRecentSearches, getParkingDemand, getParkingScore } from './impl'
 
 export { ApiError, bikeTitle }
