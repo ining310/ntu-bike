@@ -1,5 +1,9 @@
 BEGIN;
 
+ALTER TABLE bike DROP COLUMN lock_password_hash;
+UPDATE bike SET lock_password_encrypted = '' WHERE lock_password_encrypted IS NULL;
+ALTER TABLE bike ALTER COLUMN lock_password_encrypted SET NOT NULL;
+
 CREATE FUNCTION app_now() RETURNS timestamptz
 LANGUAGE sql VOLATILE
 AS $$ SELECT clock_timestamp() + COALESCE(NULLIF(current_setting('app.clock_offset', true), ''), '0')::interval $$;

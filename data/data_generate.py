@@ -241,7 +241,7 @@ def generate_massive_data(now_time=None):
     user_by_id = {u["User_id"]: u for u in user_data}
 
     # 3. BIKE & BIKE_FEATURE
-    bike_cols = ["Bike_id", "Owner_id", "Lock_Password_Hash", "Lock_Password_Updated_At", "Status"]
+    bike_cols = ["Bike_id", "Owner_id", "Lock_Password_Encrypted", "Lock_Password_Updated_At", "Status"]
     bike_feat_cols = ["Bike_id", "Feature"]
     bike_data = []
     bike_feat_data = []
@@ -256,7 +256,7 @@ def generate_massive_data(now_time=None):
         bike_data.append({
             "Bike_id": i,
             "Owner_id": owner_id,
-            "Lock_Password_Hash": gen_hash(),
+            "Lock_Password_Encrypted": "",  # 佔位，載入後由後端處理（npm run db:postload）
             "Lock_Password_Updated_At": fmt_ts(base_time - timedelta(days=random.randint(1, 90), hours=random.randint(0, 23))),
             "Status": bike_status
         })

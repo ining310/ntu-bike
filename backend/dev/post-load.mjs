@@ -13,7 +13,7 @@ try {
     "SELECT user_id FROM app_user WHERE password_hash NOT LIKE 'scrypt:%'")).rows
   const hashes = await Promise.all(users.map(() => hashPassword('demo1234')))
   const bikes = (await client.query(
-    'SELECT bike_id FROM bike WHERE lock_password_encrypted IS NULL')).rows
+    "SELECT bike_id FROM bike WHERE lock_password_encrypted = ''")).rows
   const locks = bikes.map(() => encryptLockPassword(String(randomInt(10000)).padStart(4, '0')))
 
   await client.query('BEGIN')
@@ -25,7 +25,7 @@ try {
   await client.query(
     `UPDATE bike b SET lock_password_encrypted = v.lock
      FROM unnest($1::bigint[], $2::text[]) AS v(id, lock)
-     WHERE b.bike_id = v.id AND b.lock_password_encrypted IS NULL`,
+     WHERE b.bike_id = v.id AND b.lock_password_encrypted = ''`,
     [bikes.map((b) => b.bike_id), locks])
   await client.query('COMMIT')
   console.log(`已設定 ${users.length} 位使用者（密碼 demo1234）與 ${bikes.length} 台單車的大鎖密碼`)

@@ -10,8 +10,8 @@ VALUES
     ('demo-borrower-b', '示範借車者 B', 'demo-placeholder', 'User', 'DEMO', 'Active');
 
 WITH demo_bike AS (
-    INSERT INTO bike (owner_id, lock_password_hash, lock_password_updated_at, status)
-    VALUES ('demo-owner', 'demo-placeholder', clock_timestamp(), 'Available')
+    INSERT INTO bike (owner_id, lock_password_encrypted, lock_password_updated_at, status)
+    VALUES ('demo-owner', '', clock_timestamp(), 'Available')
     RETURNING bike_id
 ),
 demo_landmark AS (

@@ -76,8 +76,8 @@ curl -sS -b "$demo_cookies/b.cookies" -H 'Content-Type: application/json' \
 在本機 demo 資料庫先加入一台示範車主的閒置車。以下指令從 demo 車 `1` 複製車主和鎖碼設定，並印出新車編號。原本的示範車有 seed 建立的開放時段。
 
 ```sql
-INSERT INTO bike (owner_id, lock_password_hash, lock_password_updated_at, status, lock_password_encrypted)
-SELECT owner_id, lock_password_hash, lock_password_updated_at, 'Available', lock_password_encrypted
+INSERT INTO bike (owner_id, lock_password_updated_at, status, lock_password_encrypted)
+SELECT owner_id, lock_password_updated_at, 'Available', lock_password_encrypted
 FROM bike
 WHERE bike_id = 1 AND owner_id = 'demo-owner'
 RETURNING bike_id;
