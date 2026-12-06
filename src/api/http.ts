@@ -60,6 +60,7 @@ export async function getSessionUser(): Promise<UserProfile | null> {
   return call<UserProfile | null>('GET', '/auth/session')
 }
 
+export const getServerTime = () => call<{ now: string }>('GET', '/time').then((r) => r.now)
 export const listDepartments = () => call<Department[]>('GET', '/departments')
 export const getProfile = (userId: string) => call<UserProfile>('GET', `/users/${encodeURIComponent(userId)}`)
 

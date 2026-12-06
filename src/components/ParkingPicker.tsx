@@ -3,6 +3,7 @@ import { Check, ChevronLeft } from 'lucide-react'
 import * as api from '../api'
 import type { ParkingDemand, ParkingSpot } from '../api'
 import { useAsync } from '../lib/useAsync'
+import { nowDate } from '../lib/clock'
 import { CAMPUS_CENTER } from '../lib/config'
 import { MapView, type MapMarker } from './MapView'
 import { Button, Skeleton } from './ui'
@@ -16,7 +17,7 @@ export interface PickedSpot {
 }
 
 const NOW_H = () => {
-  const d = new Date()
+  const d = nowDate()
   return d.getHours() + d.getMinutes() / 60
 }
 const fmtH = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`

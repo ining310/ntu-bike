@@ -202,6 +202,10 @@ export async function logout(): Promise<void> {
   }
 }
 
+export async function getServerTime(): Promise<string> {
+  return new Date().toISOString()
+}
+
 export async function getSessionUser(): Promise<UserProfile | null> {
   sweep()
   const id = sessionUserId()

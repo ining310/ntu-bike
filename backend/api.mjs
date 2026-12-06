@@ -141,6 +141,9 @@ export function createApiHandler(db) {
       const userId = await sessionUser(db, request)
       json(response, 200, userId ? await profile(db, userId) : null)
     }],
+    ['GET', /^\/api\/time$/, async (_request, response) => {
+      json(response, 200, { now: (await db.query('SELECT app_now() AS now')).rows[0].now })
+    }],
     ['GET', /^\/api\/slots$/, async (request, response, url) => {
       json(response, 200, await listSlots(db, await sessionUser(db, request), queryPosition(url.searchParams)))
     }],

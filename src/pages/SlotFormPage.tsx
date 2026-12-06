@@ -5,6 +5,7 @@ import * as api from '../api'
 import type { BikeView } from '../types'
 import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
+import { nowDate } from '../lib/clock'
 import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../lib/config'
 import { BikeArt } from '../components/BikeArt'
 import { MapView } from '../components/MapView'
@@ -14,7 +15,7 @@ import { Button, ErrorState, PageHeader, PageSkeleton, PhotoPicker, Pill } from 
 const CLOSE_MIN = 22 * 60
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const nowMin = () => {
-  const d = new Date()
+  const d = nowDate()
   return d.getHours() * 60 + d.getMinutes()
 }
 const ceil30 = (m: number) => Math.ceil(m / 30) * 30
@@ -107,7 +108,7 @@ export default function SlotFormPage() {
     if (!spot || !bid) return
     setBusy(true)
     setErr('')
-    const d = new Date()
+    const d = nowDate()
     d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
     const input = { landmarkId, returnDeadline: d.toISOString(), initLat: spot.lat, initLng: spot.lng, initPhoto: photo, allowedRadius: radius }
     try {

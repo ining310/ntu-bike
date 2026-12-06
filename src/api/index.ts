@@ -11,6 +11,7 @@ export type { LatLng, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from 
 export const login: typeof impl.login = ((...a: Parameters<typeof impl.login>) => impl.login(...a).then((r) => structuredClone(r))) as typeof impl.login
 export const register: typeof impl.register = ((...a: Parameters<typeof impl.register>) => impl.register(...a).then((r) => structuredClone(r))) as typeof impl.register
 export const logout: typeof impl.logout = ((...a: Parameters<typeof impl.logout>) => impl.logout(...a).then((r) => structuredClone(r))) as typeof impl.logout
+export const getServerTime: typeof impl.getServerTime = ((...a: Parameters<typeof impl.getServerTime>) => impl.getServerTime(...a).then((r) => structuredClone(r))) as typeof impl.getServerTime
 export const getSessionUser: typeof impl.getSessionUser = ((...a: Parameters<typeof impl.getSessionUser>) => impl.getSessionUser(...a).then((r) => structuredClone(r))) as typeof impl.getSessionUser
 export const listDepartments: typeof impl.listDepartments = ((...a: Parameters<typeof impl.listDepartments>) => impl.listDepartments(...a).then((r) => structuredClone(r))) as typeof impl.listDepartments
 export const getProfile: typeof impl.getProfile = ((...a: Parameters<typeof impl.getProfile>) => impl.getProfile(...a).then((r) => structuredClone(r))) as typeof impl.getProfile
