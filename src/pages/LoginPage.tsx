@@ -63,27 +63,33 @@ export default function LoginPage() {
         </Link>
       </div>
 
-      <div className="mt-auto rounded-card bg-soft p-4 text-[13px]">
-        <p className="mb-2 font-semibold">示範帳號（密碼 demo1234）</p>
-        <div className="flex flex-wrap gap-2">
-          {[
-            ['B12901001', '王小明（車主、借車者）'],
-            ['B12902002', '林雅婷'],
-            ['B11501007', '吳冠廷（信用偏低）'],
-            ['admin01', '業務經營者'],
-          ].map(([u, label]) => (
-            <button
-              key={u}
-              type="button"
-              onClick={() => {
-                setId(u)
-                setPw('demo1234')
-              }}
-              className="min-h-10 rounded-full border border-line bg-white px-3 py-1.5 text-left font-medium hover:bg-white/70"
-            >
-              {label}
-            </button>
-          ))}
+      <div className="mt-auto pt-10">
+        <div className="rounded-card bg-soft p-4 text-[13px]">
+          <p className="mb-2 font-semibold">示範帳號（密碼 demo1234），點選即可填入</p>
+          <div className="grid gap-2">
+            {[
+              ['B15701299', '一般使用者', '有單車，可上架與借車'],
+              ['B14B02036', '一般使用者', '沒有單車，只能借車'],
+              ['B15H04375', '信用偏低', '評分低於 3.5，不可借車；可上架'],
+              ['B11611044', '業務經營者', '後台：檢舉、停權、地標與排程'],
+            ].map(([u, role, note]) => (
+              <button
+                key={u}
+                type="button"
+                onClick={() => {
+                  setId(u)
+                  setPw('demo1234')
+                }}
+                className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-line bg-white px-3 py-2 text-left hover:bg-white/70"
+              >
+                <span>
+                  <span className="block font-medium">{role}</span>
+                  <span className="block text-xs text-muted">{note}</span>
+                </span>
+                <span className="shrink-0 text-xs text-muted">{u}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
