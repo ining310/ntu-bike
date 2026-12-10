@@ -8,7 +8,7 @@ import { usePosition } from '../lib/usePosition'
 import { distanceMeters, walkMinutes } from '../lib/geo'
 import { formatRemaining, formatTime } from '../lib/format'
 import { CAMPUS_CENTER } from '../lib/config'
-import { MapView, type MapMarker } from '../components/MapView'
+import { MapView, type MapBounds, type MapMarker } from '../components/MapView'
 import { DragSheet, type SnapKey } from '../components/DragSheet'
 import { BikeRow, BikeSummary, StationRow, StationSummary } from '../components/MapCards'
 import { MapSearch } from '../components/MapSearch'
@@ -45,6 +45,9 @@ type BikeItem = { kind: 'bike'; id: string; d: number; v: SlotView }
 type YbItem = { kind: 'yb'; id: string; d: number; s: StationView }
 type Item = BikeItem | YbItem
 
+const bikeMatches = (v: SlotView, k: string) => !k || [v.landmark.landmarkName, v.owner.userName, ...v.bike.features].join('').includes(k)
+const inBounds = (b: MapBounds, lat: number, lng: number) => lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east
+
 const halfHour = (iso: string) => {
   const d = new Date(iso)
   return d.getHours() * 2 + d.getMinutes() / 30
@@ -63,6 +66,8 @@ export default function MapPage() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [sort, setSort] = useState<SortKey>('dist')
   const [sortOpen, setSortOpen] = useState(false)
+  const [view, setView] = useState<MapBounds | null>(null) // 使用者目前看到的地圖範圍
+  const [area, setArea] = useState<MapBounds | null>(null) // 已套用的「搜尋此區域」
   const [focus, setFocus] = useState<{ lat: number; lng: number } | undefined>(undefined)
 
   const slots = useAsync(() => api.listOpenSlots(pos), [Math.round(pos.lat * 5000), Math.round(pos.lng * 5000)])
@@ -84,7 +89,7 @@ export default function MapPage() {
               if (f.hi && (v.owner.stats.avgOwnerScore ?? 0) < 4.5) return false
               const t = halfHour(v.slot.returnDeadline)
               if (t < f.t[0] || t > f.t[1]) return false
-              return !k || [v.landmark.landmarkName, v.owner.userName, ...v.bike.features].join('').includes(k)
+              return bikeMatches(v, k)
             })
             .map((v) => ({ kind: 'bike' as const, id: `b${v.slot.slotId}`, d: v.distanceM ?? 0, v }))
     const sts: YbItem[] =
@@ -122,6 +127,12 @@ export default function MapPage() {
     [items],
   )
 
+  // 列表只顯示套用區域內的項目；地圖標記不受區域限制
+  const listed = useMemo(
+    () => (area ? items.filter((it) => (it.kind === 'bike' ? inBounds(area, it.v.slot.initLat, it.v.slot.initLng) : inBounds(area, it.s.latitude, it.s.longitude))) : items),
+    [items, area],
+  )
+
   const landmarks = useAsync(() => api.listLandmarks(), [])
   const landmarkCounts = useMemo(() => {
     const m = new Map<string, number>()
@@ -139,7 +150,25 @@ export default function MapPage() {
   useEffect(() => {
     if (sel && snap !== 'peek') document.querySelector(`[data-row="${sel}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [sel, snap])
-  useEffect(() => setSel(null), [layer, filters, q])
+  useEffect(() => setSel(null), [layer, filters, q, area])
+
+  const searchArea = () => {
+    if (!view) return
+    setArea(view)
+    setView(null)
+    const n = (slots.data ?? []).filter((v) => !v.inUse && inBounds(view, v.slot.initLat, v.slot.initLng)).length
+    void api.logSearch({ type: 'area', lat: view.lat, lng: view.lng, radiusM: view.radiusM, resultsFound: n })
+  }
+  const submitSearch = (v: string) => {
+    setQ(v)
+    setArea(null)
+    setSearchOpen(false)
+    const k = v.trim().replace(/\s/g, '')
+    if (!k) return
+    const n = (slots.data ?? []).filter((s) => !s.inUse && bikeMatches(s, k)).length
+    const lm = landmarks.data?.find((l) => l.landmarkName === v.trim())
+    void api.logSearch(lm ? { type: 'landmark', landmarkId: lm.landmarkId, resultsFound: n } : { type: 'keyword', keyword: v.trim(), resultsFound: n })
+  }
   useEffect(() => {
     if (!sortOpen) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSortOpen(false)
@@ -170,7 +199,7 @@ export default function MapPage() {
 
   return (
     <div className="relative h-[calc(100dvh-64px-env(safe-area-inset-bottom,0px))] overflow-hidden">
-      <MapView cluster className="absolute inset-0" markers={markers} selectedId={sel} onSelect={pick} me={pos} center={focus ?? CAMPUS_CENTER} zoom={17} />
+      <MapView cluster className="absolute inset-0" markers={markers} selectedId={sel} onSelect={pick} me={pos} center={focus ?? CAMPUS_CENTER} zoom={17} onUserMove={setView} />
 
       {/* 上方：搜尋列 */}
       <div className="pointer-events-none absolute inset-x-3.5 top-[max(12px,env(safe-area-inset-top))] z-[500] space-y-2.5">
@@ -199,6 +228,20 @@ export default function MapPage() {
               <ChevronRight size={16} />
             </span>
           </button>
+        )}
+        {(view || area) && (
+          <div className="fade-in flex justify-center gap-2">
+            {area && (
+              <button onClick={() => setArea(null)} className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-white shadow-float">
+                目前區域 · {listed.length} 項<X size={16} />
+              </button>
+            )}
+            {view && (
+              <button onClick={searchArea} className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-medium shadow-float">
+                <Search size={16} />搜尋此區域
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -291,10 +334,10 @@ export default function MapPage() {
               )}
             </div>
 
-            {items.length === 0 ? (
+            {listed.length === 0 ? (
               <EmptyState icon={<Bike size={26} />} title="沒有符合條件的項目" hint="請調整篩選條件，或切換其他圖層。" />
             ) : (
-              items.map((it) =>
+              listed.map((it) =>
                 it.kind === 'bike' ? (
                   <BikeRow key={it.id} v={it.v} active={sel === it.id} onClick={() => nav(`/slot/${it.v.slot.slotId}`)} />
                 ) : (
@@ -306,16 +349,13 @@ export default function MapPage() {
         )}
       </DragSheet>
 
-      <MapFilter open={filterOpen} onClose={() => setFilterOpen(false)} value={filters} onChange={setFilters} count={items.length} />
+      <MapFilter open={filterOpen} onClose={() => setFilterOpen(false)} value={filters} onChange={setFilters} count={listed.length} />
       <MapSearch
         open={searchOpen}
         initial={q}
         landmarks={landmarkCounts}
         onClose={() => setSearchOpen(false)}
-        onPick={(v) => {
-          setQ(v)
-          setSearchOpen(false)
-        }}
+        onPick={submitSearch}
       />
     </div>
   )

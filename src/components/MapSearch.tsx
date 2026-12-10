@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, History, MapPin, Search } from 'lucide-react'
-import * as api from '../api'
-import { useAsync } from '../lib/useAsync'
+import { addRecentSearch, clearRecentSearches, listRecentSearches } from '../lib/recentSearches'
 
 interface Props {
   open: boolean
@@ -12,15 +11,16 @@ interface Props {
   onPick: (q: string) => void
 }
 
-/** 全螢幕搜尋：最近搜尋（NoSQL 搜尋紀錄）與附近地標 */
+/** 全螢幕搜尋：最近搜尋與附近地標 */
 export function MapSearch({ open, initial, landmarks, onClose, onPick }: Props) {
   const [q, setQ] = useState(initial)
   const input = useRef<HTMLInputElement>(null)
-  const recent = useAsync(() => api.listRecentSearches(), [open])
+  const [recent, setRecent] = useState<string[]>([])
 
   useEffect(() => {
     if (open) {
       setQ(initial)
+      setRecent(listRecentSearches())
       setTimeout(() => input.current?.focus({ preventScroll: true }), 0)
     }
   }, [open, initial])
@@ -29,7 +29,7 @@ export function MapSearch({ open, initial, landmarks, onClose, onPick }: Props) 
   const k = q.trim()
   const list = landmarks.filter((l) => !k || l.name.includes(k))
   const pick = (v: string) => {
-    void api.addRecentSearch(v)
+    addRecentSearch(v)
     onPick(v)
   }
 
@@ -59,21 +59,21 @@ export function MapSearch({ open, initial, landmarks, onClose, onPick }: Props) 
         </form>
       </div>
       <div className="mt-2 flex-1 overflow-y-auto pb-6">
-        {!k && (recent.data?.length ?? 0) > 0 && (
+        {!k && recent.length > 0 && (
           <>
             <div className="mb-1 mt-4 flex items-center justify-between">
               <b className="text-[13px] font-semibold">最近搜尋</b>
               <button
-                onClick={async () => {
-                  await api.clearRecentSearches()
-                  recent.reload()
+                onClick={() => {
+                  clearRecentSearches()
+                  setRecent([])
                 }}
                 className="text-[13px] text-muted"
               >
                 清除
               </button>
             </div>
-            {recent.data!.map((t) => (
+            {recent.map((t) => (
               <Row key={t} icon={<History size={18} />} text={t} onClick={() => pick(t)} />
             ))}
           </>

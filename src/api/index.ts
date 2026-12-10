@@ -6,7 +6,7 @@ export const usingBackend = import.meta.env.VITE_API !== 'mock'
 const impl: typeof mock = usingBackend ? http : mock
 
 export { ApiError, bikeTitle } from './impl'
-export type { LatLng, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from './impl'
+export type { LatLng, SearchLogInput, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from './impl'
 
 export const login: typeof impl.login = ((...a: Parameters<typeof impl.login>) => impl.login(...a).then((r) => structuredClone(r))) as typeof impl.login
 export const register: typeof impl.register = ((...a: Parameters<typeof impl.register>) => impl.register(...a).then((r) => structuredClone(r))) as typeof impl.register
@@ -51,8 +51,6 @@ export const adminListSchedules: typeof impl.adminListSchedules = ((...a: Parame
 export const adminSaveSchedule: typeof impl.adminSaveSchedule = ((...a: Parameters<typeof impl.adminSaveSchedule>) => impl.adminSaveSchedule(...a).then((r) => structuredClone(r))) as typeof impl.adminSaveSchedule
 export const adminSetScheduleStatus: typeof impl.adminSetScheduleStatus = ((...a: Parameters<typeof impl.adminSetScheduleStatus>) => impl.adminSetScheduleStatus(...a).then((r) => structuredClone(r))) as typeof impl.adminSetScheduleStatus
 export const devResetData: typeof impl.devResetData = ((...a: Parameters<typeof impl.devResetData>) => impl.devResetData(...a).then((r) => structuredClone(r))) as typeof impl.devResetData
-export const listRecentSearches: typeof impl.listRecentSearches = ((...a: Parameters<typeof impl.listRecentSearches>) => impl.listRecentSearches(...a).then((r) => structuredClone(r))) as typeof impl.listRecentSearches
-export const addRecentSearch: typeof impl.addRecentSearch = ((...a: Parameters<typeof impl.addRecentSearch>) => impl.addRecentSearch(...a).then((r) => structuredClone(r))) as typeof impl.addRecentSearch
-export const clearRecentSearches: typeof impl.clearRecentSearches = ((...a: Parameters<typeof impl.clearRecentSearches>) => impl.clearRecentSearches(...a).then((r) => structuredClone(r))) as typeof impl.clearRecentSearches
+export const logSearch: typeof impl.logSearch = ((...a: Parameters<typeof impl.logSearch>) => impl.logSearch(...a).then((r) => structuredClone(r))) as typeof impl.logSearch
 export const getParkingDemand: typeof impl.getParkingDemand = ((...a: Parameters<typeof impl.getParkingDemand>) => impl.getParkingDemand(...a).then((r) => structuredClone(r))) as typeof impl.getParkingDemand
 export const getParkingScore: typeof impl.getParkingScore = ((...a: Parameters<typeof impl.getParkingScore>) => impl.getParkingScore(...a).then((r) => structuredClone(r))) as typeof impl.getParkingScore
