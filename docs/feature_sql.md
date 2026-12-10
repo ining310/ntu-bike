@@ -109,7 +109,8 @@
           RAISE EXCEPTION 'BIKE_UNAVAILABLE';
       END IF;
       local_time := (borrow_at AT TIME ZONE 'Asia/Taipei')::time;
-      IF local_time < TIME '07:00' OR local_time >= TIME '22:00' THEN
+      IF EXTRACT(isodow FROM borrow_at AT TIME ZONE 'Asia/Taipei') > 5
+         OR local_time < TIME '07:00' OR local_time >= TIME '22:00' THEN
           RAISE EXCEPTION 'OUT_OF_HOURS';
       END IF;
       IF borrow_at < slot_row.open_at THEN
@@ -232,7 +233,8 @@
            :deadline::timestamptz AS deadline, app_now() AS now_at
   )
   SELECT opened::text AS open_at, deadline::text AS return_deadline,
-    (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
+    EXTRACT(isodow FROM opened AT TIME ZONE 'Asia/Taipei') <= 5
+    AND (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
       AND (opened AT TIME ZONE 'Asia/Taipei')::time < TIME '22:00' AS operating,
     (opened AT TIME ZONE 'Asia/Taipei')::date <= (now_at AT TIME ZONE 'Asia/Taipei')::date + 1 AS near_future,
     (opened AT TIME ZONE 'Asia/Taipei')::date = (deadline AT TIME ZONE 'Asia/Taipei')::date AS same_day,
