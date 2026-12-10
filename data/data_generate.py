@@ -191,7 +191,7 @@ def generate_massive_data(now_time=None):
         return False
 
     print("開始生成 15,000+ 筆測試資料...")
-    # 時間基準（台北時間）：現在 = 執行時間（可用 --now 指定）；歷史為最近 30 個已結束的營運日
+    # 時間基準（台北時間）：現在 = 執行時間（可用 --now 指定）；歷史為最近 30 天內已結束的平日
     if now_time is None:
         now_time = datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None, second=0, microsecond=0)
     today_date = now_time.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -362,6 +362,8 @@ def generate_massive_data(now_time=None):
         active_bikes_for_slots.add(bike_id)
         # 逾期未還時段：最近 5 天內任一天（今天需現在 ≥ 07:35 才放得下 30 分鐘的時段）
         days_ago = random.randint(0 if now_m >= 7 * 60 + 35 else 1, 4)
+        while days_ago and (today_date - timedelta(days=days_ago)).weekday() >= 5:  # 歷史只有平日
+            days_ago = random.randint(1, 4)
         if days_ago == 0:
             open_m = random.randrange(7 * 60, min((now_m - 35) // 15 * 15, 21 * 60 + 30) + 1, 15)
             deadline_m = open_m + random.randrange(30, min(240, now_m - 5 - open_m, 22 * 60 - open_m) // 15 * 15 + 1, 15)
@@ -379,6 +381,8 @@ def generate_massive_data(now_time=None):
         bike_id = random.randint(1, NUM_BIKES)
         day_offset = random.randint(0, history_days - 1)
         slot_day = base_time + timedelta(days=day_offset)
+        if slot_day.weekday() >= 5:  # 週末不營運，歷史只產生平日
+            continue
         lm_id = pick_landmark()
         dur_hours = random.randint(3, 6)
         # 開放時刻依需求曲線加權

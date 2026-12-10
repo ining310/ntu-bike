@@ -2,6 +2,7 @@
 //   node backend/dev/set-clock.mjs "2026-12-16 15:00"   # 讓 app_now() 變成這個台北時間，之後照常走
 //   node backend/dev/set-clock.mjs --reset              # 還原為系統時間
 //   node backend/dev/set-clock.mjs                      # 顯示目前的 app_now()
+import '../env.mjs'
 import pg from 'pg'
 
 if (!process.env.NTUBIKE_DATABASE_URL) throw new Error('請設定 NTUBIKE_DATABASE_URL')

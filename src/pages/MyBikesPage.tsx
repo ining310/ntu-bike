@@ -105,6 +105,9 @@ export default function MyBikesPage() {
                         <Pill tone={st.tone}>{st.text}</Pill>
                       </div>
                       <p className="truncate text-[13px] text-muted">{v.bike.features.join('、')}</p>
+                      <p className="text-[12.5px] text-muted">
+                        被借 {v.borrowCount} 次 · 評價 {scoreText(v.avgScore)}
+                      </p>
                       {v.bike.status === 'Available' && !v.activeSlot ? (
                         <div>
                           <Button

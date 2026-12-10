@@ -1,3 +1,4 @@
+import '../env.mjs'
 import pg from 'pg'
 import { encryptLockPassword, hashPassword } from '../security.mjs'
 

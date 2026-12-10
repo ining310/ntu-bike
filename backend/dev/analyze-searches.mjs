@@ -1,4 +1,5 @@
 // 搜尋紀錄分析（MongoDB 彙總，以 id 連結 PostgreSQL）：npm run analyze:searches -- [天數]
+import '../env.mjs'
 import pg from 'pg'
 import { analyzeSearches, connectMongo } from '../searchlogs.mjs'
 

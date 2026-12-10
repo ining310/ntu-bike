@@ -165,8 +165,13 @@ export default function MapPage() {
     setSearchOpen(false)
     const k = v.trim().replace(/\s/g, '')
     if (!k) return
-    const n = (slots.data ?? []).filter((s) => !s.inUse && bikeMatches(s, k)).length
+    const hits = (slots.data ?? []).filter((s) => !s.inUse && bikeMatches(s, k))
+    const n = hits.length
     const lm = landmarks.data?.find((l) => l.landmarkName === v.trim())
+    // 地圖移到搜尋的地標；關鍵字則移到最近的符合車輛（微調座標，同一處再搜尋也會重新對焦）
+    const near = hits.sort((a, c) => (a.distanceM ?? 1e9) - (c.distanceM ?? 1e9))[0]
+    const target = lm ? { lat: lm.centerLat, lng: lm.centerLng } : near ? { lat: near.slot.initLat, lng: near.slot.initLng } : null
+    if (target) setFocus({ lat: target.lat + Math.random() * 1e-7, lng: target.lng })
     void api.logSearch(lm ? { type: 'landmark', landmarkId: lm.landmarkId, resultsFound: n } : { type: 'keyword', keyword: v.trim(), resultsFound: n })
   }
   useEffect(() => {

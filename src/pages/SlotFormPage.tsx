@@ -253,43 +253,41 @@ export default function SlotFormPage() {
         </div>
 
         {/* 開始時間 */}
-        <div className="mt-2.5 rounded-2xl bg-soft px-3.5 py-3">
-          <p className="text-xs text-muted">開始時間</p>
-          {startLocked ? (
-            <p className="mt-1 text-[15px] font-semibold">已開始（{edit.data ? formatDateTime(edit.data.slot.openAt) : ''} 起）</p>
-          ) : (
-            <>
+        <div className="mt-2.5 rounded-2xl bg-soft px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-muted">開始時間</p>
+            {startLocked ? (
+              <p className="text-sm font-semibold">已開始（{edit.data ? formatDateTime(edit.data.slot.openAt) : ''} 起）</p>
+            ) : (
               <Segmented
-                className="mt-1.5"
+                small
+                className="w-[168px]"
                 value={startMode}
                 onChange={setStartMode}
                 options={[{ value: 'now', label: '立即', disabled: !canNow }, { value: 'later', label: '指定時間' }]}
               />
-              {startMode === 'later' && (
-                <>
-                  <Segmented
-                    className="mt-2"
-                    value={startDay}
-                    onChange={(v) => {
-                      setStartDay(v)
-                      setStartMin(v === '1' ? OPEN_MIN : todayFirst)
-                    }}
-                    options={[{ value: '0', label: '今天', disabled: !canToday }, { value: '1', label: '明天' }]}
-                  />
-                  <div className="mt-2.5 flex items-center justify-between gap-2.5">
-                    <p className="text-[28px] font-semibold leading-[1.15] tabular-nums">{fmt(startMin)}</p>
-                    <div className="flex gap-2">
-                      <button aria-label="提早 30 分鐘開始" disabled={startMin <= startLo} onClick={() => setStartMin(Math.max(startLo, startMin - 30))} className="grid size-10 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
-                        <Minus size={18} strokeWidth={2} />
-                      </button>
-                      <button aria-label="延後 30 分鐘開始" disabled={startMin >= LAST_START} onClick={() => setStartMin(Math.min(LAST_START, startMin + 30))} className="grid size-10 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
-                        <Plus size={18} strokeWidth={2} />
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </>
+            )}
+          </div>
+          {!startLocked && startMode === 'later' && (
+            <div className="mt-2 flex items-center gap-2.5">
+              <Segmented
+                small
+                className="w-[128px]"
+                value={startDay}
+                onChange={(v) => {
+                  setStartDay(v)
+                  setStartMin(v === '1' ? OPEN_MIN : todayFirst)
+                }}
+                options={[{ value: '0', label: '今天', disabled: !canToday }, { value: '1', label: '明天' }]}
+              />
+              <p className="flex-1 text-right text-xl font-semibold tabular-nums">{fmt(startMin)}</p>
+              <button aria-label="提早 30 分鐘開始" disabled={startMin <= startLo} onClick={() => setStartMin(Math.max(startLo, startMin - 30))} className="grid size-9 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
+                <Minus size={16} strokeWidth={2} />
+              </button>
+              <button aria-label="延後 30 分鐘開始" disabled={startMin >= LAST_START} onClick={() => setStartMin(Math.min(LAST_START, startMin + 30))} className="grid size-9 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
+                <Plus size={16} strokeWidth={2} />
+              </button>
+            </div>
           )}
         </div>
 

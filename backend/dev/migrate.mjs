@@ -1,5 +1,6 @@
 // 依序套用 backend/migrations/*.sql，已套用的略過：
 //   NTUBIKE_DATABASE_URL=postgresql://localhost/ntu_bike node backend/dev/migrate.mjs
+import '../env.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

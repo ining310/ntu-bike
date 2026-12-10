@@ -23,8 +23,14 @@ async function bikeView(db, bike) {
       WHERE r.slot_id = $1 AND r.status IN ('Ongoing', 'Overdue')`, [slot.slot.slot_id])
     activeRental = rental ? camel(rental.rental) : null
   }
+  // 這台單車累計被借次數，以及借車者（Borrower）給的平均評分
+  const { rows: [stats] } = await db.query(`SELECT count(DISTINCT r.rental_id)::int AS borrow_count, round(avg(g.score), 1)::float8 AS avg_score
+    FROM available_slot s JOIN rental r USING (slot_id)
+    LEFT JOIN rating g ON g.rental_id = r.rental_id AND g.rater_role = 'Borrower'
+    WHERE s.bike_id = $1`, [bike.bikeId])
   return {
     bike, activeSlot: slot ? camel(slot.slot) : null, activeLandmark: slot ? camel(slot.landmark) : null, activeRental,
+    borrowCount: stats.borrow_count, avgScore: stats.avg_score,
   }
 }
 

@@ -88,3 +88,11 @@
 ## 2026-12-10（移除 mock）
 - 移除前端 mock（`impl.ts`、`seed.ts`、`store.ts`）與 `VITE_API`；`src/api/index.ts` 直接匯出 `http.ts`，共用型別移至 `shared.ts`。帳號頁移除「重設示範資料」，開放借用表單不再有展示模式的時間例外。前端一律連後端。
 
+
+## 2026-12-10（整理與測試）
+- 資料產生器的歷史資料只產生平日，與推薦停放地點只統計平日一致。
+- 新增 `backend/env.mjs`，後端與 `npm run db:*` 自動讀取 `.env.local`；`.env.example` 放展示用 `NTUBIKE_LOCK_KEY` 與 socket 連線網址；README 補上啟動 PostgreSQL、MongoDB 的指令。
+- 登入頁示範帳號改為資料庫實際存在的使用者，並加上用途說明。
+- 搜尋地標時地圖移到該地標；搜尋關鍵字時移到最近的符合車輛。
+- 開放借用頁的「開始時間」縮為兩列；`Segmented` 新增 `small`。
+- 「我的單車」每台顯示被借次數與平均評價（`bikes.mjs` 的 `bikeView`、`MyBikesPage`）。
