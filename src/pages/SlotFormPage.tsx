@@ -10,6 +10,7 @@ import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../lib/config'
 import { BikeArt } from '../components/BikeArt'
 import { MapView } from '../components/MapView'
 import { ParkingPicker, type PickedSpot } from '../components/ParkingPicker'
+import { PickerSheet } from '../components/PickerSheet'
 import { Button, ErrorState, PageHeader, PageSkeleton, PhotoPicker, Pill, Segmented } from '../components/ui'
 import { formatDateTime } from '../lib/format'
 
@@ -72,6 +73,7 @@ export default function SlotFormPage() {
   const [chosen, setChosen] = useState<PickedSpot | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  const [pickingLandmark, setPickingLandmark] = useState(false)
   const [moved, setMoved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -224,28 +226,26 @@ export default function SlotFormPage() {
             </span>
           )}
         </div>
-        <label className="relative mt-2.5 flex h-[46px] items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-[15px] font-semibold">
+        <button type="button" onClick={() => setPickingLandmark(true)} aria-haspopup="dialog" aria-label="停放地標" className="mt-2.5 flex h-[46px] w-full items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-left text-[15px] font-semibold">
           <MapPin size={20} />
           <span className="flex-1 truncate">{landmark?.landmarkName ?? '—'}</span>
           <span className="text-xs font-medium text-muted">停放地標</span>
           <ChevronDown size={18} />
-          <select
-            aria-label="停放地標"
-            value={landmarkId}
-            onChange={(e) => {
-              setLandmarkId(Number(e.target.value))
-              setMoved(false)
-              setChosen(null)
-            }}
-            className="absolute inset-0 cursor-pointer opacity-0"
-          >
-            {landmarks.data.map((l) => (
-              <option key={l.landmarkId} value={l.landmarkId}>
-                {l.landmarkName}
-              </option>
-            ))}
-          </select>
-        </label>
+        </button>
+        <PickerSheet
+          open={pickingLandmark}
+          title="選擇停放地標"
+          searchPlaceholder="搜尋地標"
+          options={landmarks.data.map((l) => ({ value: l.landmarkId, label: l.landmarkName }))}
+          value={landmarkId}
+          onClose={() => setPickingLandmark(false)}
+          onPick={(id) => {
+            setLandmarkId(id)
+            setMoved(false)
+            setChosen(null)
+            setPickingLandmark(false)
+          }}
+        />
         {/* 淨空提醒：固定一格，內容隨地標變化 */}
         <div className={`flex min-h-8 items-center gap-2 px-1 pt-1 text-[12.5px] ${alert ? 'font-medium text-warn' : 'text-muted'}`}>
           {alert ? <TriangleAlert size={16} className="shrink-0" /> : <Check size={16} className="shrink-0" />}

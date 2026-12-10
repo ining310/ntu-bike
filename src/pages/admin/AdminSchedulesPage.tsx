@@ -5,7 +5,8 @@ import { errMsg, useApp } from '../../context/App'
 import { useAsync } from '../../lib/useAsync'
 import { nowDate } from '../../lib/clock'
 import { formatDate, toDateInput } from '../../lib/format'
-import { Button, EmptyState, ErrorState, Field, Input, Pill, Select, Sheet, Skeleton } from '../../components/ui'
+import { Button, EmptyState, ErrorState, Field, Input, Pill, Sheet, Skeleton } from '../../components/ui'
+import { PickerField } from '../../components/PickerSheet'
 
 interface Draft {
   scheduleId?: number
@@ -96,13 +97,14 @@ export default function AdminSchedulesPage() {
         {draft && (
           <div className="space-y-1 pb-2">
             <Field label="地標">
-              <Select id="sc-lm" value={draft.landmarkId} onChange={(e) => setDraft({ ...draft, landmarkId: Number(e.target.value) })}>
-                {lms.data?.map((l) => (
-                  <option key={l.landmarkId} value={l.landmarkId}>
-                    {l.landmarkName}
-                  </option>
-                ))}
-              </Select>
+              <PickerField
+                id="sc-lm"
+                title="選擇地標"
+                searchPlaceholder="搜尋地標"
+                value={draft.landmarkId}
+                options={(lms.data ?? []).map((l) => ({ value: l.landmarkId, label: l.landmarkName }))}
+                onChange={(v) => setDraft({ ...draft, landmarkId: v })}
+              />
             </Field>
             <Field label="日期">
               <Input id="sc-date" type="date" value={draft.scheduledDate} onChange={(e) => setDraft({ ...draft, scheduledDate: e.target.value })} />

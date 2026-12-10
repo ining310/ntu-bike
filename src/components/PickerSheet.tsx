@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
 
 export interface PickerOption<T extends string | number> {
@@ -49,7 +50,8 @@ export function PickerSheet<T extends string | number>({ open, title, options, v
   }, [options, q])
 
   if (!open) return null
-  return (
+  // 掛到 body：表單的 label 會把點擊轉給內部按鈕，抽屜不能放在它裡面
+  return createPortal(
     <div className="fixed inset-0 z-[1600] flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <div className="fade-in absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="fade-in relative flex h-[80dvh] w-full max-w-[480px] flex-col rounded-t-[24px] bg-white px-5 pt-3 shadow-sheet">
@@ -85,7 +87,8 @@ export function PickerSheet<T extends string | number>({ open, title, options, v
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

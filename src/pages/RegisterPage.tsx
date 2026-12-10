@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
-import { Button, Field, Input, PageHeader, Select } from '../components/ui'
+import { Button, Field, Input, PageHeader } from '../components/ui'
+import { PickerField } from '../components/PickerSheet'
 
 export default function RegisterPage() {
   const { signIn } = useApp()
@@ -11,11 +12,13 @@ export default function RegisterPage() {
   const { data: depts } = useAsync(() => api.listDepartments(), [])
   const [f, setF] = useState({ userId: '', userName: '', deptId: '', password: '' })
   const [err, setErr] = useState('')
+  const [deptErr, setDeptErr] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }))
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (!f.deptId) return setDeptErr('請選擇系所')
     setBusy(true)
     setErr('')
     try {
@@ -38,15 +41,18 @@ export default function RegisterPage() {
         <Field label="姓名">
           <Input id="reg-name" value={f.userName} onChange={set('userName')} required />
         </Field>
-        <Field label="系所">
-          <Select id="reg-dept" value={f.deptId} onChange={set('deptId')} required>
-            <option value="">請選擇</option>
-            {depts?.map((d) => (
-              <option key={d.deptId} value={d.deptId}>
-                {d.deptName}
-              </option>
-            ))}
-          </Select>
+        <Field label="系所" error={deptErr}>
+          <PickerField
+            id="reg-dept"
+            title="選擇系所"
+            searchPlaceholder="搜尋系所"
+            value={f.deptId || null}
+            options={(depts ?? []).map((d) => ({ value: d.deptId, label: d.deptName }))}
+            onChange={(v) => {
+              setF((s) => ({ ...s, deptId: v }))
+              setDeptErr('')
+            }}
+          />
         </Field>
         <Field label="密碼" hint="至少 6 個字元" error={err}>
           <Input id="reg-pw" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} required />
