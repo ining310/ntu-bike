@@ -12,9 +12,9 @@ DB115-1 期末專案，第 21 組
 
 ## 目前分工與範圍
 - 四人分工：前端 1 人、後端 1 人、資料生成 2 人（Python pipeline，產生貼近真實的測試資料）；另有展示影片、簡報、書面報告需分頭完成。
-- 關聯式資料庫已定為 PostgreSQL；後端語言與框架仍待定案，不要自行假設。
-- 資料生成以 `data/README.md` 的真實 YouBike 資料為參考；API 契約以 `src/api/` 的函式簽章為準，後端依此實作。
-- 前端必須能獨立運作：後端未定前走 Mock API 層，不要綁死任何後端實作。
+- 技術已定案：關聯式資料庫 PostgreSQL、NoSQL 為 MongoDB（搜尋事件）、後端 Node.js（`backend/`）。
+- 資料生成以 `data/README.md` 的真實 YouBike 資料為參考；API 以 `backend/api.mjs` 的路由為準，前端 `src/api/http.ts` 依此呼叫。
+- 前端只透過 `src/api/` 呼叫後端 `/api`（已無 mock，須連真後端才能運作）；不直接 `fetch`、不寫死資料。
 - 前端是純 SPA，只透過 API 取得資料；商業規則的最終驗證由後端負責，前端只做即時回饋與防呆。
 
 ## Git
@@ -37,16 +37,16 @@ DB115-1 期末專案，第 21 組
 
 ## 技術堆疊
 - Vite + React + TypeScript + Tailwind CSS（前端）。
-- 資料庫：關聯式為 **PostgreSQL**（可用部分唯一索引、視窗函式等）；NoSQL 與後端語言、框架**待定**。
+- 資料庫：關聯式為 **PostgreSQL**（部分唯一索引、視窗函式等）；NoSQL 為 **MongoDB**；後端為 Node.js。
 - 課程硬性要求，設計時要留好介面：
   - 前後端分離、透過 API 傳遞資料。
   - client-server 架構，展示時至少開兩個前端程式連同一個後端，並展示併行控制（例如兩人同時搶同一台車）。
-  - 關聯式資料庫 + 至少一個 NoSQL 資料庫（NoSQL 場景尚未定）。
+  - 關聯式資料庫 + 至少一個 NoSQL 資料庫（MongoDB 記錄搜尋事件，供分析）。
   - 評分上前端權重較小：功能完整、正確、有一定美觀度即可，但不要因此做得粗糙。
 
-## 資料層約定（Mock API）
+## 資料層約定
 - 元件**不得**直接寫死資料或直接 `fetch`；一律透過 `src/api/` 模組呼叫。
-- `src/api/` 目前回傳 mock 資料，但函式簽章、回傳型別要照真實 API 的樣子設計，日後換真後端只改這一層。
+- `src/api/http.ts` 以 fetch 呼叫後端；API 契約以它的函式簽章與 `backend/api.mjs` 的路由為準，共用型別放 `shared.ts`。
 - 型別依計畫書資料字典定義：`User`、`Department`、`Bike`、`Landmark`、`ClearanceSchedule`、`AvailableSlot`、`Rental`、`Rating`、`Report`、`YbikeStation`、`YbikeHistory`。
 - 命名：UI 與 TS 內用 camelCase（`ownerId`、`returnDeadline`）；與資料字典的對應（`Owner_id` ↔ `ownerId`）集中在 api 層處理。API 實際格式確定後再回頭修正此條。
 - 狀態值一律用資料字典列舉，不自創：
@@ -58,7 +58,6 @@ DB115-1 期末專案，第 21 組
   - `Rental.Status`：Ongoing、Returned、Overdue
   - `Rating.Rater_Role`：Owner、Borrower；`Score`：1–5
   - `Report.Report_Type`：Abandoned、Vandalism、Password_Leak、Other；`Report.Status`：Pending、Upheld、Rejected
-- Mock 資料要貼近真實：台大校園座標範圍、真實地標與系所名稱、合理時間與照片佔位；ID 與外鍵關係要彼此一致。
 - 衍生值（`Avg_Owner_Score`、`Avg_Borrower_Score`、`Contribution_Hours`、`Contribution_Times`、`Turnover_Rate` 不是資料表欄位，由後端查詢時聚合；前端只顯示，不自行儲存或回寫。
 - 軟刪除：使用者、地標等以 `Status` 表示已刪除，UI 不提供真正的刪除語意，文案用「停權」「下架」。
 
@@ -88,7 +87,7 @@ DB115-1 期末專案，第 21 組
 - 版型：大量留白、卡片式區塊、圓角偏大（卡片 16–20px、按鈕與輸入框 12px 起、搜尋框與標籤可用全圓角膠囊）、細邊框加極淡陰影、內容單欄為主。
 - 字體：系統無襯線字體，繁中優先（Noto Sans TC／系統字型），字重只用 400／500／600，標題靠字重與大小區分，不靠顏色。
 - 手機優先：寬度以 390px 為基準設計，桌機置中限寬，不拉成多欄後台。可點擊範圍至少 44px；頁底固定主要動作列（如「立即借用」、「還車」）；底部分頁導覽。
-- 地圖為核心畫面：標記用膠囊（如顯示車況或距離，選中者反白為深色），點選後底部浮出摘要卡；圖資選型待定。
+- 地圖為核心畫面：標記用膠囊（如顯示車況或距離，選中者反白為深色），點選後底部浮出摘要卡；圖資採用 OpenStreetMap 圖磚（Leaflet）。
 - 圖示：統一線條風格的單一圖示庫，不混用；不使用 emoji 當 UI 元素。
 - 評分區塊參考圖：總分大字 + 細項橫向可捲動統計 + 評論列表。
 - 版面穩定：同一畫面只是值不同時版面不可位移；條件才出現的元素要預留位置，用「同位置、內容不同」。
@@ -100,14 +99,14 @@ DB115-1 期末專案，第 21 組
 ## 命名與檔案
 - 文件放 `docs/`，檔名小寫加底線（如 `screens_and_navigation.md`）。
 - 做畫面前先把各分頁的分工、內容與決策寫進 `docs/screens_and_navigation.md`，之後依它實作。
-- 前端程式放 `src/`：`src/api/`（`impl.ts` 為 mock 實作、`index.ts` 為對外入口並複製回傳值）、`src/pages/`（`admin/` 為後台）、`src/components/`、`src/types/`、`src/lib/`、`src/context/`。目錄結構調整時回來更新此處。
-- 示範帳號與展示方式見 `README.md`；mock 資料每日自動重建，也可在帳號頁重設。
+- 前端程式放 `src/`：`src/api/`（`http.ts` 呼叫後端、`shared.ts` 為共用錯誤與型別、`index.ts` 為對外入口）、`src/pages/`（`admin/` 為後台）、`src/components/`、`src/types/`、`src/lib/`、`src/context/`。目錄結構調整時回來更新此處。
+- 示範帳號與展示方式見 `README.md`；資料由 `data/` 的產生器載入 PostgreSQL，搜尋事件載入 MongoDB。
 - 想法、草稿放 `archive/`（不進版控）。
 
 ## 開發
 - 實作程式碼時開 feature branch，不直接在 `main` 上改。
 - 每次有意義的改動，在 `docs/worklog.md` 補一筆（精簡、不用 emoji）。
-- 資料表結構以後端最終的 migration／schema 為準；在後端定案前，以計畫書資料字典為準。
+- 資料表結構以後端最終的 migration／schema 為準；與計畫書資料字典的差異記在 `docs/worklog.md`。
 - 金鑰與環境變數放 `.env.local`，不進版控；`.env.example` 只放欄位名稱。
 - 繳交要求：GitHub 需有 `README.md`（專案簡介、安裝說明、簡短示例）；助教安裝失敗會扣分，所以安裝步驟要保持簡單、可在單機（前端、後端、資料庫都連 localhost）跑起來。
 - 繳交與展示相關事項（書面報告 20 面、展示影片 10–15 分鐘、至少兩個前端同連一後端）見 `ref/DB115-1_project.pdf`。
