@@ -161,6 +161,8 @@ export interface BikeView {
   activeSlot: AvailableSlot | null
   activeLandmark: Landmark | null
   activeRental: Rental | null
+  borrowCount: number // 這台單車累計被借次數
+  avgScore: number | null // 借車者對這台單車的平均評分，尚無評價為 null
 }
 
 export interface ReviewItem {
