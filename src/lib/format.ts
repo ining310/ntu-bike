@@ -19,6 +19,9 @@ export function formatDateTime(iso: string): string {
   const y = new Date(now)
   y.setDate(now.getDate() - 1)
   if (isSameDay(d, y)) return `昨天 ${time}`
+  const t = new Date(now)
+  t.setDate(now.getDate() + 1)
+  if (isSameDay(d, t)) return `明天 ${time}`
   return `${d.getMonth() + 1}/${d.getDate()} ${time}`
 }
 

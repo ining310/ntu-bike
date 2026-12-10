@@ -463,6 +463,7 @@ export async function updateBike(bikeId: number, patch: { lockPassword?: string;
 export interface SlotInput {
   bikeId?: number
   landmarkId: number
+  openAt?: string | null // 未帶＝不變、null＝立即、字串＝指定開始時間（mock 不支援，一律立即）
   returnDeadline: string
   initLat: number
   initLng: number
