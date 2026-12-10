@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { nowDate } from '../lib/clock'
 import { Clock, KeyRound, MapPin, Pencil, TriangleAlert } from 'lucide-react'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
@@ -39,7 +40,7 @@ export default function BikeManagePage() {
     }
   }
 
-  const slotState = !activeSlot ? null : activeSlot.status === 'Unreturned' ? { t: '未歸還', tone: 'bad' as const } : activeRental ? { t: '借用中', tone: 'dark' as const } : { t: '開放中', tone: 'good' as const }
+  const slotState = !activeSlot ? null : activeSlot.status === 'Unreturned' ? { t: '未歸還', tone: 'bad' as const } : activeRental ? { t: '借用中', tone: 'dark' as const } : new Date(activeSlot.openAt) > nowDate() ? { t: '尚未開始', tone: 'neutral' as const } : { t: '開放中', tone: 'good' as const }
 
   return (
     <div className="pb-10">

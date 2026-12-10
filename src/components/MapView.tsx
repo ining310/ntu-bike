@@ -27,12 +27,23 @@ interface Props {
   cluster?: boolean // 鄰近標記合併為圓圈，放大後分散
   cells?: { lat: number; lng: number; level: 1 | 2 | 3 | 4 }[] // 需求熱力格（離散五階，無需求的格子不傳）
   cellMeters?: number
+  onUserMove?: (view: MapBounds) => void // 使用者拖曳或縮放後（程式對焦不觸發）
+}
+
+export interface MapBounds {
+  south: number
+  west: number
+  north: number
+  east: number
+  lat: number // 畫面中心
+  lng: number
+  radiusM: number // 中心到畫面邊緣的最短距離
 }
 
 // 圖資選型待與同學討論；目前使用 OpenStreetMap 標準圖磚（低流量展示用途），並以 CSS 降低飽和度
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
-export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true, cluster = false, cells, cellMeters = 14 }: Props) {
+export function MapView({ markers = [], selectedId, onSelect, me, circle, center, zoom = 17, onMapClick, className = '', interactive = true, cluster = false, cells, cellMeters = 14, onUserMove }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const markerLayer = useRef<L.LayerGroup | null>(null) // 一般標記（不聚合）
@@ -41,7 +52,9 @@ export function MapView({ markers = [], selectedId, onSelect, me, circle, center
   const cellLayer = useRef<L.LayerGroup | null>(null)
   const clickRef = useRef(onMapClick)
   const selectRef = useRef(onSelect)
+  const moveRef = useRef(onUserMove)
   clickRef.current = onMapClick
+  moveRef.current = onUserMove
   selectRef.current = onSelect
 
   useEffect(() => {
@@ -82,6 +95,16 @@ export function MapView({ markers = [], selectedId, onSelect, me, circle, center
     cellLayer.current = L.layerGroup().addTo(m)
     extra.current = L.layerGroup().addTo(m)
     m.on('click', (e: L.LeafletMouseEvent) => clickRef.current?.(e.latlng.lat, e.latlng.lng))
+    const report = () => {
+      const bb = m.getBounds()
+      const c = m.getCenter()
+      moveRef.current?.({
+        south: bb.getSouth(), west: bb.getWest(), north: bb.getNorth(), east: bb.getEast(), lat: c.lat, lng: c.lng,
+        radiusM: Math.round(Math.min(m.distance(c, [c.lat, bb.getWest()]), m.distance(c, [bb.getSouth(), c.lng]))),
+      })
+    }
+    m.on('dragend', report)
+    m.on('zoomend', report)
     map.current = m
     const ro = new ResizeObserver(() => m.invalidateSize())
     ro.observe(el.current)

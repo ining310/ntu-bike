@@ -66,3 +66,25 @@
 - 前端時間與後端同步：新增 `GET /api/time`，前端啟動時對時，倒數、相對時間與上架期限皆以後端時間為準（後端時鐘平移時畫面一致）。
 - YouBike 歷史快照由 07:00–22:00 改為整天（232,956 筆，每站 1,438 筆），來源為 TDX 2026-10-20；與原檔逐行核對一致，更新 `data/README.md`。
 - YouBike：新增 `GET /api/stations`，歷史快照以同一時刻重播，LAG 視窗函式計算近 2 小時換車率；換車快／慢門檻改為 30／12 輛每小時（依真實分佈），mock 同步放大。
+
+## 2026-12-10
+- MongoDB 搜尋事件（`feat/search-logs`）：新增 `backend/searchlogs.mjs`、`POST /api/search-logs`（可匿名）與 `GET /api/admin/analytics/searches`；啟動時須連得上 MongoDB。事件只新增不修改：`type`（landmark／keyword／area）、`landmark_id`（對應 PostgreSQL）、`keyword`、`search_location`（GeoJSON，僅 area）、`radius_m`、`results_found`、`timestamp`（app_now）。
+- 分析：`npm run analyze:searches`（熱門地標、熱門關鍵字、搜尋無結果、地標 300 公尺內「搜尋此區域」無車熱點用 2dsphere、搜尋後 1 小時內是否借車以 id 連 PostgreSQL）；`npm run db:seedsearch` 由租借資料產生示範事件。
+- 前端：地圖拖曳或縮放後顯示「搜尋此區域」，按下才限定列表並寫入事件；搜尋框送出時記錄 landmark 或 keyword。最近搜尋改為只存瀏覽器（`src/lib/recentSearches.ts`），不經 API。
+- 註冊驗證（`feat/student-id-check`）：學號限學士班格式 `B`＋入學年 10–15＋3 碼系所代碼前綴＋3 碼流水號，且前綴須等於所選系所代碼的前 3 碼，否則回「學號與所選系所不符」；mock 只驗格式（系所代碼為英文縮寫）。已載入的 1,004 位使用者與 4 位組員帳號皆符合規則。
+
+## 2026-12-10（推薦停放地點）
+- 後端 `backend/parking.mjs`：`GET /api/parking/demand?hour=`（14 公尺熱力格、前三名、各 YouBike 站缺車程度）與 `GET /api/parking/score`（任一位置評估，先對齊所在格子中心，數值與熱力格一致）。只用平日歷史；需求 = 該時段附近 60 公尺內平均每小時借車次數 ×（1 ＋ 0.5 × 附近 150 公尺 YouBike 缺車程度）；前三名彼此至少相距 80 公尺；結果快取 30 分鐘。
+- 前端：預估被借機率改為「平日每小時被借 N 次」；地圖可開關 YouBike 缺車站點；已過去的時段標示「已過」。
+
+## 2026-12-10（自訂開始時間）
+- 開放時段可指定開始時間（`feat/slot-open-time`）：`POST /api/slots`、`PATCH /api/slots/:id` 新增選填 `openAt`（不帶或 null＝立即；時段已開始則不可改）。須在營運時間 07:00–22:00、最多到明天、歸還期限與開始時間同日且至少晚 10 分鐘。建立時只關閉「已過期」的舊時段（原本以開始時間比較，開始時間可能是明天會誤關進行中的時段）。借車端沿用 `open_at <= 現在` 的條件，未開始的時段不顯示也不可借。
+- 前端：表單新增「開始時間」（立即／指定時間，今天或明天）；非營運時間自動改為指定時間；車主頁與單車管理標示「尚未開始」；推薦位置的滑桿標示開放期間並預設在期間中間。mock 不支援開始時間。
+- 同一台車仍須等目前時段結束（含借車者未歸還）才能再開放，規則不變。
+
+## 2026-12-10（可搜尋選擇器）
+- 新增可搜尋選擇器 `PickerSheet`／`PickerField`，取代註冊系所、開放借用停放地標、後台排程地標的原生下拉。
+
+## 2026-12-10（移除 mock）
+- 移除前端 mock（`impl.ts`、`seed.ts`、`store.ts`）與 `VITE_API`；`src/api/index.ts` 直接匯出 `http.ts`，共用型別移至 `shared.ts`。帳號頁移除「重設示範資料」，開放借用表單不再有展示模式的時間例外。前端一律連後端。
+

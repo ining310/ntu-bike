@@ -9,7 +9,9 @@
     "preview": "vite preview --host",
     "db:migrate": "node backend/dev/migrate.mjs",
     "db:clock": "node backend/dev/set-clock.mjs",
-    "db:postload": "node backend/dev/post-load.mjs"
+    "db:postload": "node backend/dev/post-load.mjs",
+    "db:seedsearch": "node backend/dev/seed-search-logs.mjs",
+    "analyze:searches": "node backend/dev/analyze-searches.mjs"
   },
   "dependencies": {
     "@types/leaflet.markercluster": "^1.5.6",

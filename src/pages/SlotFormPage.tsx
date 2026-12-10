@@ -10,9 +10,13 @@ import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../lib/config'
 import { BikeArt } from '../components/BikeArt'
 import { MapView } from '../components/MapView'
 import { ParkingPicker, type PickedSpot } from '../components/ParkingPicker'
-import { Button, ErrorState, PageHeader, PageSkeleton, PhotoPicker, Pill } from '../components/ui'
+import { PickerSheet } from '../components/PickerSheet'
+import { Button, ErrorState, PageHeader, PageSkeleton, PhotoPicker, Pill, Segmented } from '../components/ui'
+import { formatDateTime } from '../lib/format'
 
+const OPEN_MIN = 7 * 60
 const CLOSE_MIN = 22 * 60
+const LAST_START = CLOSE_MIN - 30 // 最晚可指定的開始時間
 const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const nowMin = () => {
   const d = nowDate()
@@ -28,7 +32,7 @@ const relative = (m: number) => {
 
 function bikeState(v: BikeView): { text: string; ok: boolean } {
   if (v.bike.status === 'Maintenance') return { text: '維修中', ok: false }
-  if (v.activeSlot) return { text: v.activeRental ? '借用中' : '開放中', ok: false }
+  if (v.activeSlot) return { text: v.activeRental ? '借用中' : new Date(v.activeSlot.openAt) > nowDate() ? '尚未開始' : '開放中', ok: false }
   return { text: '可開放', ok: true }
 }
 const bikeLabel = (v: BikeView) => api.bikeTitle(v.bike)
@@ -38,23 +42,38 @@ export default function SlotFormPage() {
   const { bikeId, slotId } = useParams()
   const editing = !!slotId
   const nav = useNavigate()
-  const { toast, dev } = useApp()
+  const { toast } = useApp()
   const landmarks = useAsync(() => api.listLandmarks(), [])
   const edit = useAsync(() => (editing ? api.getSlotForEdit(Number(slotId)) : Promise.resolve(null)), [slotId])
   const bikes = useAsync(() => api.listMyBikes(), [])
 
-  const minM = dev ? 0 : Math.min(CLOSE_MIN, ceil30(nowMin() + 30))
-  const maxM = dev ? 23 * 60 + 30 : CLOSE_MIN
+  // 開始時間：預設「立即」；非營運時間改為指定時間（今天或明天），最晚到明天
+  const now0 = nowMin()
+  const canNow = now0 >= OPEN_MIN && now0 < CLOSE_MIN
+  const todayFirst = Math.max(OPEN_MIN, ceil30(now0 + 30))
+  const canToday = todayFirst <= LAST_START
+  const [startMode, setStartMode] = useState<'now' | 'later'>(canNow ? 'now' : 'later')
+  const [startDay, setStartDay] = useState<'0' | '1'>(canNow || canToday ? '0' : '1')
+  const [startMin, setStartMin] = useState(canToday ? todayFirst : OPEN_MIN)
+  const [startLocked, setStartLocked] = useState(false) // 編輯已開始的時段：開始時間不可改
+  const startLo = startDay === '0' ? todayFirst : OPEN_MIN
+  const immediate = startMode === 'now' || startLocked
+  const dayOff = immediate ? 0 : Number(startDay)
+  const baseM = immediate ? now0 : startMin
+
+  const minM = Math.min(CLOSE_MIN, ceil30(baseM + 30))
+  const maxM = CLOSE_MIN
   const clampM = (m: number) => Math.min(maxM, Math.max(minM, m))
 
   const [pickedBike, setPickedBike] = useState<number | null>(bikeId ? Number(bikeId) : null)
   const [landmarkId, setLandmarkId] = useState(0)
-  const [minutes, setMinutes] = useState(() => clampM(ceil30(nowMin() + 120)))
+  const [minutes, setMinutes] = useState(() => Math.min(CLOSE_MIN, ceil30((canNow ? now0 : canToday ? todayFirst : OPEN_MIN) + 120)))
   const [radius, setRadius] = useState(DEFAULT_RADIUS)
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null)
   const [chosen, setChosen] = useState<PickedSpot | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  const [pickingLandmark, setPickingLandmark] = useState(false)
   const [moved, setMoved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -68,6 +87,14 @@ export default function SlotFormPage() {
     const d = new Date(e.slot.returnDeadline)
     setLandmarkId(e.slot.landmarkId)
     setMinutes(d.getHours() * 60 + d.getMinutes())
+    const open = new Date(e.slot.openAt)
+    if (open <= nowDate()) setStartLocked(true)
+    else {
+      const days = Math.round((new Date(open).setHours(0, 0, 0, 0) - nowDate().setHours(0, 0, 0, 0)) / 86400000)
+      setStartMode('later')
+      setStartDay(days >= 1 ? '1' : '0')
+      setStartMin(open.getHours() * 60 + open.getMinutes())
+    }
     setRadius(e.slot.allowedRadius)
     setSpot({ lat: e.slot.initLat, lng: e.slot.initLng })
     setPhoto(e.slot.initPhoto)
@@ -83,6 +110,10 @@ export default function SlotFormPage() {
     const ok = bikes.data.filter((v) => bikeState(v).ok)
     if (pickedBike == null || !ok.some((v) => v.bike.bikeId === pickedBike)) setPickedBike(ok[0]?.bike.bikeId ?? null)
   }, [editing, bikes.data, pickedBike])
+
+  // 開始時間後移時，歸還時間不得早於最短間隔
+  useEffect(() => setMinutes((m) => Math.min(maxM, Math.max(m, minM))), [minM, maxM])
+  useEffect(() => setStartMin((m) => Math.min(LAST_START, Math.max(startLo, m))), [startLo])
 
   const landmark = landmarks.data?.find((l) => l.landmarkId === landmarkId)
   // 預設停放位置為地標中心；手動調整後不再跟隨
@@ -101,7 +132,7 @@ export default function SlotFormPage() {
   const bid = editing ? edit.data?.bike.bikeId : pickedBike
   const picked = myBikes.find((v) => v.bike.bikeId === bid)
   const alert = alerts.data?.[0]
-  const chips = [60, 120, 180].map((d) => ({ m: ceil30(nowMin() + d), label: `${d / 60} 小時` })).filter((c) => c.m >= minM && c.m <= maxM)
+  const chips = [60, 120, 180].map((d) => ({ m: ceil30(baseM + d), label: `${d / 60} 小時` })).filter((c) => c.m >= minM && c.m <= maxM)
   const ready = !!photo && !!spot && !!bid
 
   async function submit() {
@@ -109,8 +140,14 @@ export default function SlotFormPage() {
     setBusy(true)
     setErr('')
     const d = nowDate()
+    d.setDate(d.getDate() + dayOff)
+    const open = new Date(d)
+    open.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0)
     d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
-    const input = { landmarkId, returnDeadline: d.toISOString(), initLat: spot.lat, initLng: spot.lng, initPhoto: photo, allowedRadius: radius }
+    const input = {
+      landmarkId, returnDeadline: d.toISOString(), initLat: spot.lat, initLng: spot.lng, initPhoto: photo, allowedRadius: radius,
+      ...(startLocked ? {} : { openAt: startMode === 'now' ? null : open.toISOString() }),
+    }
     try {
       if (editing) await api.updateSlot(Number(slotId), input)
       else await api.createSlot({ ...input, bikeId: bid })
@@ -185,36 +222,75 @@ export default function SlotFormPage() {
           {chosen && (
             <span className="absolute bottom-2.5 left-2.5 z-[500] flex h-[30px] items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-semibold shadow-float">
               <Check size={14} strokeWidth={2.4} />
-              預估 {chosen.prob}% 在 {fmt(chosen.hour * 60)} 前後被借
+              {fmt(chosen.hour * 60)} 前後平日每小時被借 {chosen.perHour} 次
             </span>
           )}
         </div>
-        <label className="relative mt-2.5 flex h-[46px] items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-[15px] font-semibold">
+        <button type="button" onClick={() => setPickingLandmark(true)} aria-haspopup="dialog" aria-label="停放地標" className="mt-2.5 flex h-[46px] w-full items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-left text-[15px] font-semibold">
           <MapPin size={20} />
           <span className="flex-1 truncate">{landmark?.landmarkName ?? '—'}</span>
           <span className="text-xs font-medium text-muted">停放地標</span>
           <ChevronDown size={18} />
-          <select
-            aria-label="停放地標"
-            value={landmarkId}
-            onChange={(e) => {
-              setLandmarkId(Number(e.target.value))
-              setMoved(false)
-              setChosen(null)
-            }}
-            className="absolute inset-0 cursor-pointer opacity-0"
-          >
-            {landmarks.data.map((l) => (
-              <option key={l.landmarkId} value={l.landmarkId}>
-                {l.landmarkName}
-              </option>
-            ))}
-          </select>
-        </label>
+        </button>
+        <PickerSheet
+          open={pickingLandmark}
+          title="選擇停放地標"
+          searchPlaceholder="搜尋地標"
+          options={landmarks.data.map((l) => ({ value: l.landmarkId, label: l.landmarkName }))}
+          value={landmarkId}
+          onClose={() => setPickingLandmark(false)}
+          onPick={(id) => {
+            setLandmarkId(id)
+            setMoved(false)
+            setChosen(null)
+            setPickingLandmark(false)
+          }}
+        />
         {/* 淨空提醒：固定一格，內容隨地標變化 */}
         <div className={`flex min-h-8 items-center gap-2 px-1 pt-1 text-[12.5px] ${alert ? 'font-medium text-warn' : 'text-muted'}`}>
           {alert ? <TriangleAlert size={16} className="shrink-0" /> : <Check size={16} className="shrink-0" />}
           <span>{alert ? `${alert.schedule.scheduledDate.slice(5).replace('-', '/')} ${alert.schedule.startTime}–${alert.schedule.endTime} 有淨空排程，請避開或提前收車。` : '此地標近期無淨空排程'}</span>
+        </div>
+
+        {/* 開始時間 */}
+        <div className="mt-2.5 rounded-2xl bg-soft px-3.5 py-3">
+          <p className="text-xs text-muted">開始時間</p>
+          {startLocked ? (
+            <p className="mt-1 text-[15px] font-semibold">已開始（{edit.data ? formatDateTime(edit.data.slot.openAt) : ''} 起）</p>
+          ) : (
+            <>
+              <Segmented
+                className="mt-1.5"
+                value={startMode}
+                onChange={setStartMode}
+                options={[{ value: 'now', label: '立即', disabled: !canNow }, { value: 'later', label: '指定時間' }]}
+              />
+              {startMode === 'later' && (
+                <>
+                  <Segmented
+                    className="mt-2"
+                    value={startDay}
+                    onChange={(v) => {
+                      setStartDay(v)
+                      setStartMin(v === '1' ? OPEN_MIN : todayFirst)
+                    }}
+                    options={[{ value: '0', label: '今天', disabled: !canToday }, { value: '1', label: '明天' }]}
+                  />
+                  <div className="mt-2.5 flex items-center justify-between gap-2.5">
+                    <p className="text-[28px] font-semibold leading-[1.15] tabular-nums">{fmt(startMin)}</p>
+                    <div className="flex gap-2">
+                      <button aria-label="提早 30 分鐘開始" disabled={startMin <= startLo} onClick={() => setStartMin(Math.max(startLo, startMin - 30))} className="grid size-10 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
+                        <Minus size={18} strokeWidth={2} />
+                      </button>
+                      <button aria-label="延後 30 分鐘開始" disabled={startMin >= LAST_START} onClick={() => setStartMin(Math.min(LAST_START, startMin + 30))} className="grid size-10 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
+                        <Plus size={18} strokeWidth={2} />
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
         </div>
 
         {/* 最晚歸還時間 */}
@@ -224,7 +300,7 @@ export default function SlotFormPage() {
               <p className="text-xs text-muted">最晚歸還時間{maxM !== CLOSE_MIN ? `（最晚 ${fmt(maxM)}）` : ''}</p>
               <p className="text-[28px] font-semibold leading-[1.15] tabular-nums">
                 {fmt(minutes)}
-                <small className="ml-1.5 text-[12.5px] font-normal text-muted">{minutes >= CLOSE_MIN && !dev ? '營運結束前' : relative(minutes)}</small>
+                <small className="ml-1.5 text-[12.5px] font-normal text-muted">{minutes >= CLOSE_MIN ? '營運結束前' : dayOff ? '明天' : relative(minutes)}</small>
               </p>
             </div>
             <div className="flex gap-2">
@@ -283,7 +359,9 @@ export default function SlotFormPage() {
           initial={spot}
           bikeLabel={picked ? bikeLabel(picked) : '單車'}
           landmarkName={landmark?.landmarkName ?? ''}
-          defaultHour={Math.max(7, (nowMin() + 60) / 60)}
+          startMin={baseM}
+          endMin={minutes}
+          dayOffset={dayOff}
           onClose={() => setPicking(false)}
           onConfirm={(s) => {
             setSpot({ lat: s.lat, lng: s.lng })

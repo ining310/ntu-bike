@@ -4,9 +4,11 @@ import { listDepartments, lookupUserName, register } from './accounts.mjs'
 import { createBike, getBikeDetail, getSlotForEdit, listMyBikes, updateBike } from './bikes.mjs'
 import * as admin from './admin.mjs'
 import { clearanceAlerts, leaderboard, listLandmarks, myClearanceAlerts } from './catalog.mjs'
+import { parkingDemand, parkingScore } from './parking.mjs'
 import { stations } from './ybike.mjs'
 import { adminListReports, createReport, listMyReports, reportPhoto, resolveReport } from './reports.mjs'
 import { closeSlot, updateSlot } from './slots.mjs'
+import { analyzeSearches, logSearch } from './searchlogs.mjs'
 import {
   ApiError, activeRental, borrow, createSlot, getRental, getSlot, getSlotPhoto, listSlots, notFound, profile, queryPosition,
   rate, rentalHistory, returnBike, returnPhoto, reviews,
@@ -14,6 +16,9 @@ import {
 
 const sessionSeconds = 8 * 60 * 60
 const cookieName = 'ntubike_session'
+
+// 查詢參數轉數字；缺少時為 NaN，由各功能回報參數不正確
+const number = (value) => (value === null || value === '' ? NaN : Number(value))
 
 function getToken(request) {
   return request.headers.cookie?.match(/(?:^|;\s*)ntubike_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? null
@@ -121,7 +126,7 @@ async function requireAdmin(db, request) {
   return userId
 }
 
-export function createApiHandler(db) {
+export function createApiHandler(db, searchLogs) {
   let lastSweep = 0
   // 逾期處理：一般請求最多每 3 秒做一次；force 用於依賴時段狀態的寫入
   async function sweep(force = false) {
@@ -141,6 +146,24 @@ export function createApiHandler(db) {
     ['GET', /^\/api\/auth\/session$/, async (request, response) => {
       const userId = await sessionUser(db, request)
       json(response, 200, userId ? await profile(db, userId) : null)
+    }],
+    ['POST', /^\/api\/search-logs$/, async (request, response) => {
+      await logSearch(db, searchLogs, await sessionUser(db, request), await readBody(request))
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/analytics\/searches$/, async (request, response, url) => {
+      await requireAdmin(db, request)
+      const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30))
+      json(response, 200, await analyzeSearches(db, searchLogs, { days }))
+    }],
+    ['GET', /^\/api\/parking\/demand$/, async (request, response, url) => {
+      await requireUser(db, request)
+      json(response, 200, await parkingDemand(db, number(url.searchParams.get('hour'))))
+    }],
+    ['GET', /^\/api\/parking\/score$/, async (request, response, url) => {
+      await requireUser(db, request)
+      const { searchParams: q } = url
+      json(response, 200, await parkingScore(db, number(q.get('hour')), number(q.get('lat')), number(q.get('lng'))))
     }],
     ['GET', /^\/api\/stations$/, async (_request, response) => json(response, 200, await stations(db))],
     ['GET', /^\/api\/time$/, async (_request, response) => {

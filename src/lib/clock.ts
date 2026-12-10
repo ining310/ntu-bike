@@ -1,4 +1,4 @@
-// 全站的「現在」以後端時間為準（與瀏覽器時鐘的差只在啟動時取一次）；mock 模式下兩者相同
+// 全站的「現在」以後端時間為準（與瀏覽器時鐘的差只在啟動時取一次）
 let offset = 0
 
 export const now = (): number => Date.now() + offset

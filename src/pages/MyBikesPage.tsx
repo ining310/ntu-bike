@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { nowDate } from '../lib/clock'
 import { Bike, CalendarClock, Plus, TriangleAlert } from 'lucide-react'
 import * as api from '../api'
 import { useApp } from '../context/App'
@@ -13,6 +14,7 @@ function slotLine(v: BikeView): { text: string; tone: 'good' | 'warn' | 'bad' | 
   if (!v.activeSlot) return { text: '未開放', tone: 'neutral' }
   if (v.activeSlot.status === 'Unreturned') return { text: '未歸還', tone: 'bad' }
   if (v.activeRental) return { text: '借用中', tone: 'dark' }
+  if (new Date(v.activeSlot.openAt) > nowDate()) return { text: '尚未開始', tone: 'neutral' }
   return { text: '開放中', tone: 'good' }
 }
 
