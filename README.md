@@ -2,10 +2,10 @@
 
 資料庫管理（115-1）期末專案，第 21 組。學生把閒置的私人單車開放給同學即時接力借用，不涉及金錢，以雙向信用評分維持責任感。服務範圍為國立臺灣大學校本部。
 
-前端 React＋Vite，後端 Node.js，關聯式資料庫 PostgreSQL；前後端以 `/api` 溝通。
+前端 React＋Vite，後端 Node.js，關聯式資料庫 PostgreSQL，NoSQL 為 MongoDB（記錄搜尋事件供分析）；前後端以 `/api` 溝通。
 
 ## 安裝與執行
-需要 Node.js 20 以上、PostgreSQL 14 以上、Python 3（含 pandas）。
+需要 Node.js 20 以上、PostgreSQL 14 以上、MongoDB 6 以上（預設 `mongodb://127.0.0.1:27017`，須先啟動，否則後端無法啟動）、Python 3（含 pandas）。
 
 ```bash
 npm install && npm --prefix backend install
@@ -20,11 +20,14 @@ npm run db:migrate
 (cd data && python3 data_generate.py)
 psql "$NTUBIKE_DATABASE_URL" -f data/ntu_p2p_bike_massive.sql
 npm run db:postload
+npm run db:seedsearch          # 以租借資料產生示範搜尋事件，載入 MongoDB（可重複執行）
 
 # 3. 啟動
 npm --prefix backend start     # 後端 http://127.0.0.1:3001（須在上面設定環境變數的終端機）
 npm run dev                    # 前端，另開終端機；開啟其顯示的網址
 ```
+
+搜尋分析：`npm run analyze:searches`（熱門地標與關鍵字、搜尋無結果、搜了沒借車）；MongoDB 位置不同時設定 `NTUBIKE_MONGODB_URL`。
 
 `npm run build` 為型別檢查與正式建置。不連後端、只看前端假資料：`VITE_API=mock npm run dev`。
 

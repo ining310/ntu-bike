@@ -66,3 +66,9 @@
 - 前端時間與後端同步：新增 `GET /api/time`，前端啟動時對時，倒數、相對時間與上架期限皆以後端時間為準（後端時鐘平移時畫面一致）。
 - YouBike 歷史快照由 07:00–22:00 改為整天（232,956 筆，每站 1,438 筆），來源為 TDX 2026-10-20；與原檔逐行核對一致，更新 `data/README.md`。
 - YouBike：新增 `GET /api/stations`，歷史快照以同一時刻重播，LAG 視窗函式計算近 2 小時換車率；換車快／慢門檻改為 30／12 輛每小時（依真實分佈），mock 同步放大。
+
+## 2026-12-10
+- MongoDB 搜尋事件（`feat/search-logs`）：新增 `backend/searchlogs.mjs`、`POST /api/search-logs`（可匿名）與 `GET /api/admin/analytics/searches`；啟動時須連得上 MongoDB。事件只新增不修改：`type`（landmark／keyword／area）、`landmark_id`（對應 PostgreSQL）、`keyword`、`search_location`（GeoJSON，僅 area）、`radius_m`、`results_found`、`timestamp`（app_now）。
+- 分析：`npm run analyze:searches`（熱門地標、熱門關鍵字、搜尋無結果、地標 300 公尺內「搜尋此區域」無車熱點用 2dsphere、搜尋後 1 小時內是否借車以 id 連 PostgreSQL）；`npm run db:seedsearch` 由租借資料產生示範事件。
+- 前端：地圖拖曳或縮放後顯示「搜尋此區域」，按下才限定列表並寫入事件；搜尋框送出時記錄 landmark 或 keyword。最近搜尋改為只存瀏覽器（`src/lib/recentSearches.ts`），不經 API。
+
