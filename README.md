@@ -10,20 +10,24 @@
 ```bash
 npm install && npm --prefix backend install
 
-# 1. 資料庫與環境變數（載入資料與啟動後端須使用同一個 NTUBIKE_LOCK_KEY）
+# 0. 啟動 PostgreSQL 與 MongoDB（每次重開機後）
+#    PostgreSQL：Ubuntu／WSL `sudo service postgresql start`；macOS `brew services start postgresql@14`
+#    MongoDB：docker run -d --name ntubike-mongo -p 27017:27017 mongo:6
+
+# 1. 資料庫與環境變數（.env.local 會被後端與 npm run db:* 自動讀取）
 createdb ntu_bike
-export NTUBIKE_DATABASE_URL=postgresql://localhost/ntu_bike
-export NTUBIKE_LOCK_KEY=$(openssl rand -hex 32)
+cp .env.example .env.local     # 資料庫或 MongoDB 位置不同時，編輯其中的 NTUBIKE_* 值
+#   預設為 Ubuntu／WSL 的 socket 連線；macOS／Windows 或需要密碼時，將 NTUBIKE_DATABASE_URL 改為 postgresql://localhost/ntu_bike
 
 # 2. 建立資料表、產生並載入資料（約 1 分鐘）
 npm run db:migrate
 (cd data && python3 data_generate.py)
-psql "$NTUBIKE_DATABASE_URL" -f data/ntu_p2p_bike_massive.sql
+psql ntu_bike -f data/ntu_p2p_bike_massive.sql
 npm run db:postload
 npm run db:seedsearch          # 以租借資料產生示範搜尋事件，載入 MongoDB（可重複執行）
 
 # 3. 啟動
-npm --prefix backend start     # 後端 http://127.0.0.1:3001（須在上面設定環境變數的終端機）
+npm --prefix backend start     # 後端 http://127.0.0.1:3001
 npm run dev                    # 前端，另開終端機；開啟其顯示的網址
 ```
 

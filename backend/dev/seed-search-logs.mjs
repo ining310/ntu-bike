@@ -1,5 +1,6 @@
 // 由 PostgreSQL 的租借與地標產生示範搜尋事件並載入 MongoDB（會先清空 search_logs，可重複執行）
 //   借車前 1–20 分鐘有一筆搜尋該地標；另加入無轉換的地標、關鍵字與「搜尋此區域」事件
+import '../env.mjs'
 import pg from 'pg'
 import { connectMongo } from '../searchlogs.mjs'
 

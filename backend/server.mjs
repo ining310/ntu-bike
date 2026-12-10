@@ -1,3 +1,4 @@
+import './env.mjs'
 import { createServer } from 'node:http'
 import pg from 'pg'
 import { createApiHandler } from './api.mjs'

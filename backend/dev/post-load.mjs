@@ -2,6 +2,7 @@
 //   使用者：password_hash 改為 demo1234 的 scrypt 雜湊（每人鹽不同）
 //   單車：lock_password_encrypted 填入隨機 4 碼的加密值
 //   照片：產生器只填檔名，改為後端路徑（沒有照片內容時由後端回傳示意照片）
+import '../env.mjs'
 import { randomInt } from 'node:crypto'
 import pg from 'pg'
 import { encryptLockPassword, hashPassword } from '../security.mjs'

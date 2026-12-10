@@ -91,3 +91,6 @@
 
 ## 2026-12-10（資料產生器只產生平日）
 - `data_generate.py` 的歷史時段與逾期未還時段只落在平日（週一至五），租借、還車、評價隨之只有平日；與推薦停放地點只統計平日一致。今天若為週末，開放中與借用中的時段仍照常產生。
+
+## 2026-12-10（讀取 .env.local）
+- 新增 `backend/env.mjs`：後端與 `npm run db:*` 自動讀取專案根目錄的 `.env.local`（環境變數優先）；`.env.example` 放展示用固定 `NTUBIKE_LOCK_KEY` 與預設 socket 連線網址。README 安裝步驟改為 `cp .env.example .env.local`，並補上啟動 PostgreSQL 與 MongoDB（Docker）的指令。
