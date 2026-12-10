@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Flag, Star, LogOut, MessageSquare, RotateCcw, Trophy, Wrench, Zap } from 'lucide-react'
-import * as api from '../api'
+import { ChevronRight, Flag, Star, LogOut, MessageSquare, Trophy, Zap } from 'lucide-react'
 import { useApp } from '../context/App'
 import { creditLabel } from '../lib/credit'
 import { scoreText } from '../lib/format'
@@ -29,7 +28,7 @@ function Row({ icon, label, sub, onClick, right }: { icon: React.ReactNode; labe
 
 export default function AccountPage() {
   const nav = useNavigate()
-  const { user, signOut, dev, toggleDev, toast, refreshUser } = useApp()
+  const { user, signOut, dev, toggleDev } = useApp()
   if (!user) return null
   const s = user.stats
   const bc = creditLabel(s.avgBorrowerScore)
@@ -97,19 +96,7 @@ export default function AccountPage() {
         </div>
 
         <div className="rounded-card border border-dashed border-line px-4">
-          <Row icon={<Zap size={20} />} label="展示模式" sub={api.usingBackend ? '可模擬還車定位' : '略過營運時間限制，並可模擬還車定位'} right={<Toggle checked={dev} onChange={toggleDev} label="展示模式" />} />
-          {!api.usingBackend && (
-            <Row
-              icon={<RotateCcw size={20} />}
-              label="重設示範資料"
-              onClick={async () => {
-                await api.devResetData()
-                await refreshUser()
-                toast('已重設示範資料')
-              }}
-              right={<Wrench size={16} className="text-muted" />}
-            />
-          )}
+          <Row icon={<Zap size={20} />} label="展示模式" sub="可模擬還車定位" right={<Toggle checked={dev} onChange={toggleDev} label="展示模式" />} />
         </div>
 
         <button onClick={signOut} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-line font-semibold hover:bg-soft">

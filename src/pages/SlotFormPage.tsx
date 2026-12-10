@@ -42,14 +42,14 @@ export default function SlotFormPage() {
   const { bikeId, slotId } = useParams()
   const editing = !!slotId
   const nav = useNavigate()
-  const { toast, dev } = useApp()
+  const { toast } = useApp()
   const landmarks = useAsync(() => api.listLandmarks(), [])
   const edit = useAsync(() => (editing ? api.getSlotForEdit(Number(slotId)) : Promise.resolve(null)), [slotId])
   const bikes = useAsync(() => api.listMyBikes(), [])
 
   // 開始時間：預設「立即」；非營運時間改為指定時間（今天或明天），最晚到明天
   const now0 = nowMin()
-  const canNow = dev || (now0 >= OPEN_MIN && now0 < CLOSE_MIN)
+  const canNow = now0 >= OPEN_MIN && now0 < CLOSE_MIN
   const todayFirst = Math.max(OPEN_MIN, ceil30(now0 + 30))
   const canToday = todayFirst <= LAST_START
   const [startMode, setStartMode] = useState<'now' | 'later'>(canNow ? 'now' : 'later')
@@ -61,8 +61,8 @@ export default function SlotFormPage() {
   const dayOff = immediate ? 0 : Number(startDay)
   const baseM = immediate ? now0 : startMin
 
-  const minM = dev ? 0 : Math.min(CLOSE_MIN, ceil30(baseM + 30))
-  const maxM = dev ? 23 * 60 + 30 : CLOSE_MIN
+  const minM = Math.min(CLOSE_MIN, ceil30(baseM + 30))
+  const maxM = CLOSE_MIN
   const clampM = (m: number) => Math.min(maxM, Math.max(minM, m))
 
   const [pickedBike, setPickedBike] = useState<number | null>(bikeId ? Number(bikeId) : null)
@@ -300,7 +300,7 @@ export default function SlotFormPage() {
               <p className="text-xs text-muted">最晚歸還時間{maxM !== CLOSE_MIN ? `（最晚 ${fmt(maxM)}）` : ''}</p>
               <p className="text-[28px] font-semibold leading-[1.15] tabular-nums">
                 {fmt(minutes)}
-                <small className="ml-1.5 text-[12.5px] font-normal text-muted">{minutes >= CLOSE_MIN && !dev ? '營運結束前' : dayOff ? '明天' : relative(minutes)}</small>
+                <small className="ml-1.5 text-[12.5px] font-normal text-muted">{minutes >= CLOSE_MIN ? '營運結束前' : dayOff ? '明天' : relative(minutes)}</small>
               </p>
             </div>
             <div className="flex gap-2">

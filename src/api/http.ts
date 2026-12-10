@@ -1,11 +1,11 @@
-// 真實後端實作：以 fetch 呼叫 /api（開發時由 Vite proxy 轉到後端）。
+// 前端唯一的資料入口：以 fetch 呼叫 /api（開發時由 Vite proxy 轉到後端）。
 // 商業規則由後端驗證；此處只負責呼叫、錯誤轉換與型別對應。
 import type {
   AdminUserView, AvailableSlot, Bike, BikeStatus, BikeView, ClearanceAlert, ClearanceSchedule, Department, LeaderRow, Landmark,
   Rating, Rental, RentalView, Report, ReportType, ReportView, ReviewItem, ScheduleStatus, SlotView, StationView, UserProfile,
 } from '../types'
-import { ApiError, bikeTitle } from './impl'
-import type { LatLng, ParkingDemand, ParkingSpot, SearchLogInput, SlotInput } from './impl'
+import { ApiError, bikeTitle } from './shared'
+import type { LatLng, ParkingDemand, ParkingSpot, SearchLogInput, SlotInput } from './shared'
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
@@ -137,12 +137,6 @@ export const adminSetScheduleStatus = async (scheduleId: number, status: Schedul
 // 紀錄失敗不影響搜尋
 export const logSearch = async (input: SearchLogInput): Promise<void> => {
   await call<null>('POST', '/search-logs', input).catch(() => {})
-}
-
-/* ---------------- 開發用 ---------------- */
-
-export async function devResetData(): Promise<void> {
-  throw new ApiError('UNSUPPORTED', '已連線至真實後端，請改用 npm run db:load 重置資料')
 }
 
 /* ---------------- 推薦停放地點 ---------------- */
