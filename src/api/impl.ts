@@ -910,42 +910,15 @@ export async function getParkingScore(hour: number, lat: number, lng: number): P
   return { lat, lng, name: d.name, prob: d.prob, level: d.lv, reason: d.reason }
 }
 
-/* ---------------- 借車搜尋紀錄（對應 NoSQL 場景） ---------------- */
+/* ---------------- 搜尋事件（真實系統寫入 MongoDB） ---------------- */
 
-const RECENT_KEY = 'ntu-bike-recent-search'
-const recentKey = () => `${RECENT_KEY}:${sessionUserId() ?? 'guest'}`
+export type SearchLogInput =
+  | { type: 'landmark'; landmarkId: number; resultsFound: number }
+  | { type: 'keyword'; keyword: string; resultsFound: number }
+  | { type: 'area'; lat: number; lng: number; radiusM: number; resultsFound: number }
 
-function readRecent(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(recentKey()) ?? '[]')
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-/** 最近的搜尋關鍵字（新到舊，最多 5 筆）。真實系統存於 NoSQL 的搜尋紀錄集合。 */
-export async function listRecentSearches(): Promise<string[]> {
-  await wait(40)
-  return readRecent()
-}
-
-export async function addRecentSearch(q: string): Promise<void> {
-  const v = q.trim()
-  if (!v) return
-  try {
-    localStorage.setItem(recentKey(), JSON.stringify([v, ...readRecent().filter((x) => x !== v)].slice(0, 5)))
-  } catch {
-    /* ignore */
-  }
-}
-
-export async function clearRecentSearches(): Promise<void> {
-  try {
-    localStorage.removeItem(recentKey())
-  } catch {
-    /* ignore */
-  }
+export async function logSearch(_input: SearchLogInput): Promise<void> {
+  await wait(0)
 }
 
 export { bikeTitle }

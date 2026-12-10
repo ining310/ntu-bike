@@ -7,6 +7,7 @@ import { clearanceAlerts, leaderboard, listLandmarks, myClearanceAlerts } from '
 import { stations } from './ybike.mjs'
 import { adminListReports, createReport, listMyReports, reportPhoto, resolveReport } from './reports.mjs'
 import { closeSlot, updateSlot } from './slots.mjs'
+import { analyzeSearches, logSearch } from './searchlogs.mjs'
 import {
   ApiError, activeRental, borrow, createSlot, getRental, getSlot, getSlotPhoto, listSlots, notFound, profile, queryPosition,
   rate, rentalHistory, returnBike, returnPhoto, reviews,
@@ -121,7 +122,7 @@ async function requireAdmin(db, request) {
   return userId
 }
 
-export function createApiHandler(db) {
+export function createApiHandler(db, searchLogs) {
   let lastSweep = 0
   // 逾期處理：一般請求最多每 3 秒做一次；force 用於依賴時段狀態的寫入
   async function sweep(force = false) {
@@ -141,6 +142,15 @@ export function createApiHandler(db) {
     ['GET', /^\/api\/auth\/session$/, async (request, response) => {
       const userId = await sessionUser(db, request)
       json(response, 200, userId ? await profile(db, userId) : null)
+    }],
+    ['POST', /^\/api\/search-logs$/, async (request, response) => {
+      await logSearch(db, searchLogs, await sessionUser(db, request), await readBody(request))
+      json(response, 200, null)
+    }],
+    ['GET', /^\/api\/admin\/analytics\/searches$/, async (request, response, url) => {
+      await requireAdmin(db, request)
+      const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30))
+      json(response, 200, await analyzeSearches(db, searchLogs, { days }))
     }],
     ['GET', /^\/api\/stations$/, async (_request, response) => json(response, 200, await stations(db))],
     ['GET', /^\/api\/time$/, async (_request, response) => {

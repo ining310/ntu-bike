@@ -5,7 +5,7 @@ import type {
   Rating, Rental, RentalView, Report, ReportType, ReportView, ReviewItem, ScheduleStatus, SlotView, StationView, UserProfile,
 } from '../types'
 import { ApiError, bikeTitle } from './impl'
-import type { LatLng, SlotInput } from './impl'
+import type { LatLng, SearchLogInput, SlotInput } from './impl'
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
@@ -132,14 +132,21 @@ export const adminSetScheduleStatus = async (scheduleId: number, status: Schedul
   await call<null>('POST', `/admin/schedules/${scheduleId}/status`, { status })
 }
 
+/* ---------------- 搜尋事件（MongoDB） ---------------- */
+
+// 紀錄失敗不影響搜尋
+export const logSearch = async (input: SearchLogInput): Promise<void> => {
+  await call<null>('POST', '/search-logs', input).catch(() => {})
+}
+
 /* ---------------- 開發用 ---------------- */
 
 export async function devResetData(): Promise<void> {
   throw new ApiError('UNSUPPORTED', '已連線至真實後端，請改用 npm run db:load 重置資料')
 }
 
-/* ---------------- 後端尚未提供，暫時使用 mock ---------------- */
+/* ---------------- 推薦停放地點（getParkingDemand、getParkingScore）後端尚未提供，暫用 mock ---------------- */
 
-export { listRecentSearches, addRecentSearch, clearRecentSearches, getParkingDemand, getParkingScore } from './impl'
+export { getParkingDemand, getParkingScore } from './impl'
 
 export { ApiError, bikeTitle }
