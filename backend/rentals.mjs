@@ -109,7 +109,8 @@ export async function slotTimes(db, deadline, openAt) {
       SELECT GREATEST(app_now(), COALESCE($2::timestamptz, app_now())) AS opened, $1::timestamptz AS deadline, app_now() AS now_at
     )
     SELECT opened::text AS open_at, deadline::text AS return_deadline,
-      (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
+      EXTRACT(isodow FROM opened AT TIME ZONE 'Asia/Taipei') <= 5
+        AND (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
         AND (opened AT TIME ZONE 'Asia/Taipei')::time < TIME '22:00' AS operating,
       (opened AT TIME ZONE 'Asia/Taipei')::date <= (now_at AT TIME ZONE 'Asia/Taipei')::date + 1 AS near_future,
       (opened AT TIME ZONE 'Asia/Taipei')::date = (deadline AT TIME ZONE 'Asia/Taipei')::date AS same_day,
@@ -117,7 +118,7 @@ export async function slotTimes(db, deadline, openAt) {
       deadline >= opened + INTERVAL '10 minutes' AS enough_time
     FROM timing`, [deadline, openAt])
 
-  if (!times.operating) throw new ApiError(409, 'OUT_OF_HOURS', '營運時間為 07:00 至 22:00')
+  if (!times.operating) throw new ApiError(409, 'OUT_OF_HOURS', '營運時間為週一至週五 07:00 至 22:00')
   if (!times.near_future) throw new ApiError(400, 'INVALID', '開始時間最多只能設定到明天')
   if (!times.same_day) throw new ApiError(400, 'INVALID', '歸還期限須與開始時間同一天（台北時間）')
   if (!times.before_close) throw new ApiError(400, 'INVALID', '歸還期限最晚為 22:00')
@@ -215,7 +216,7 @@ const rentalErrors = {
   OWN_BIKE: [403, '無法借用自己的單車'],
   CREDIT_LOW: [403, '借車者信用評分低於門檻 3.5，暫停借車資格'],
   SLOT_CLOSED: [409, '此開放時段目前不可借用'],
-  OUT_OF_HOURS: [409, '營運時間為 07:00 至 22:00'],
+  OUT_OF_HOURS: [409, '營運時間為週一至週五 07:00 至 22:00'],
   BIKE_UNAVAILABLE: [409, '此單車目前無法借用'],
   SLOT_IN_USE: [409, '此單車已被其他同學借用，請稍後再試'],
   ALREADY_BORROWING: [409, '請先歸還目前借用中的單車'],
