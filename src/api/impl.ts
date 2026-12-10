@@ -182,7 +182,8 @@ export async function register(input: { userId: string; userName: string; deptId
   await wait()
   const db = getDb()
   const userId = input.userId.trim().toUpperCase()
-  if (!/^[A-Z]\d{2}[A-Z0-9]{5,6}$/.test(userId)) throw new ApiError('INVALID', '請輸入正確的學號（例如 B12901001）')
+  // 學士班學號格式；系所代碼比對由後端負責（mock 的系所代碼為英文縮寫）
+  if (!/^B1[0-5][0-9A-Z]{3}\d{3}$/.test(userId)) throw new ApiError('INVALID', '請輸入正確的學號（例如 B12901001）')
   if (!input.userName.trim()) throw new ApiError('INVALID', '請輸入姓名')
   if (input.password.length < 6) throw new ApiError('INVALID', '密碼至少 6 個字元')
   if (db.users.some((u) => u.userId === userId)) throw new ApiError('DUPLICATE', '此學號已註冊')
