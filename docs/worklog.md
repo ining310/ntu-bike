@@ -84,3 +84,7 @@
 
 ## 2026-12-10（可搜尋選擇器）
 - 新增可搜尋選擇器 `PickerSheet`／`PickerField`，取代註冊系所、開放借用停放地標、後台排程地標的原生下拉。
+
+## 2026-12-10（移除 mock）
+- 移除前端 mock（`impl.ts`、`seed.ts`、`store.ts`）與 `VITE_API`；`src/api/index.ts` 直接匯出 `http.ts`，共用型別移至 `shared.ts`。帳號頁移除「重設示範資料」，開放借用表單不再有展示模式的時間例外。前端一律連後端。
+
