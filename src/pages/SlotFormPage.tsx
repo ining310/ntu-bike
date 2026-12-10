@@ -185,7 +185,7 @@ export default function SlotFormPage() {
           {chosen && (
             <span className="absolute bottom-2.5 left-2.5 z-[500] flex h-[30px] items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-semibold shadow-float">
               <Check size={14} strokeWidth={2.4} />
-              預估 {chosen.prob}% 在 {fmt(chosen.hour * 60)} 前後被借
+              {fmt(chosen.hour * 60)} 前後平日每小時被借 {chosen.perHour} 次
             </span>
           )}
         </div>

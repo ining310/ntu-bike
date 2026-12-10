@@ -5,7 +5,7 @@ import type {
   Rating, Rental, RentalView, Report, ReportType, ReportView, ReviewItem, ScheduleStatus, SlotView, StationView, UserProfile,
 } from '../types'
 import { ApiError, bikeTitle } from './impl'
-import type { LatLng, SlotInput } from './impl'
+import type { LatLng, ParkingDemand, ParkingSpot, SlotInput } from './impl'
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
@@ -138,8 +138,13 @@ export async function devResetData(): Promise<void> {
   throw new ApiError('UNSUPPORTED', '已連線至真實後端，請改用 npm run db:load 重置資料')
 }
 
-/* ---------------- 後端尚未提供，暫時使用 mock ---------------- */
+/* ---------------- 推薦停放地點 ---------------- */
 
-export { listRecentSearches, addRecentSearch, clearRecentSearches, getParkingDemand, getParkingScore } from './impl'
+export const getParkingDemand = (hour: number) => call<ParkingDemand>('GET', `/parking/demand${query({ hour })}`)
+export const getParkingScore = (hour: number, lat: number, lng: number) => call<ParkingSpot>('GET', `/parking/score${query({ hour, lat, lng })}`)
+
+/* ---------------- 後端尚未提供（搜尋紀錄），暫時使用 mock ---------------- */
+
+export { listRecentSearches, addRecentSearch, clearRecentSearches } from './impl'
 
 export { ApiError, bikeTitle }
