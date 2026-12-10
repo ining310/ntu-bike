@@ -23,6 +23,12 @@ const nowMin = () => {
   return d.getHours() * 60 + d.getMinutes()
 }
 const ceil30 = (m: number) => Math.ceil(m / 30) * 30
+// 今天起算第 n 天是否為週一至週五（營運日）
+const isWeekday = (n: number) => {
+  const d = nowDate()
+  d.setDate(d.getDate() + n)
+  return d.getDay() >= 1 && d.getDay() <= 5
+}
 const relative = (m: number) => {
   const d = (m - nowMin()) / 60
   if (d <= 0.25) return '現在'
@@ -49,9 +55,12 @@ export default function SlotFormPage() {
 
   // 開始時間：預設「立即」；非營運時間改為指定時間（今天或明天），最晚到明天
   const now0 = nowMin()
-  const canNow = now0 >= OPEN_MIN && now0 < CLOSE_MIN
+  const todayOk = isWeekday(0)
+  const tomorrowOk = isWeekday(1)
+  const canNow = todayOk && now0 >= OPEN_MIN && now0 < CLOSE_MIN
   const todayFirst = Math.max(OPEN_MIN, ceil30(now0 + 30))
-  const canToday = todayFirst <= LAST_START
+  const canToday = todayOk && todayFirst <= LAST_START
+  const closedDays = !canNow && !canToday && !tomorrowOk // 週末或平日晚上遇到隔天是週末：無法開放
   const [startMode, setStartMode] = useState<'now' | 'later'>(canNow ? 'now' : 'later')
   const [startDay, setStartDay] = useState<'0' | '1'>(canNow || canToday ? '0' : '1')
   const [startMin, setStartMin] = useState(canToday ? todayFirst : OPEN_MIN)
@@ -133,7 +142,7 @@ export default function SlotFormPage() {
   const picked = myBikes.find((v) => v.bike.bikeId === bid)
   const alert = alerts.data?.[0]
   const chips = [60, 120, 180].map((d) => ({ m: ceil30(baseM + d), label: `${d / 60} 小時` })).filter((c) => c.m >= minM && c.m <= maxM)
-  const ready = !!photo && !!spot && !!bid
+  const ready = !!photo && !!spot && !!bid && (editing || !closedDays)
 
   async function submit() {
     if (!spot || !bid) return
@@ -164,7 +173,7 @@ export default function SlotFormPage() {
 
   return (
     <div className="pb-[calc(96px+env(safe-area-inset-bottom))]">
-      <PageHeader title={editing ? '修改開放時段' : '開放借用'} sub="限當日歸還 · 營運時間 07:00–22:00" />
+      <PageHeader title={editing ? '修改開放時段' : '開放借用'} sub="限當日歸還 · 營運時間 週一至週五 07:00–22:00" />
       <div className="fade-in px-4 py-3.5">
         {/* 單車：只有一台就直接顯示；多台可選 */}
         <p className="mb-2 text-sm font-semibold">{single ? '開放的單車' : '選擇要開放的單車'}</p>
@@ -268,7 +277,12 @@ export default function SlotFormPage() {
               />
             )}
           </div>
-          {!startLocked && startMode === 'later' && (
+          {!startLocked && closedDays && !editing && (
+            <p role="alert" className="mt-2 text-xs font-medium text-warn">
+              週末不營運，請於週一至週五開放借用。
+            </p>
+          )}
+          {!startLocked && startMode === 'later' && !closedDays && (
             <div className="mt-2 flex items-center gap-2.5">
               <Segmented
                 small
@@ -278,7 +292,7 @@ export default function SlotFormPage() {
                   setStartDay(v)
                   setStartMin(v === '1' ? OPEN_MIN : todayFirst)
                 }}
-                options={[{ value: '0', label: '今天', disabled: !canToday }, { value: '1', label: '明天' }]}
+                options={[{ value: '0', label: '今天', disabled: !canToday }, { value: '1', label: '明天', disabled: !tomorrowOk }]}
               />
               <p className="flex-1 text-right text-xl font-semibold tabular-nums">{fmt(startMin)}</p>
               <button aria-label="提早 30 分鐘開始" disabled={startMin <= startLo} onClick={() => setStartMin(Math.max(startLo, startMin - 30))} className="grid size-9 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.18)] disabled:opacity-35">
