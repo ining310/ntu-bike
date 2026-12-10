@@ -203,7 +203,7 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={`${INPUT} min-h-24 resize-none ${props.className ?? ''}`} />
 }
 
-export function Segmented<T extends string>({ value, onChange, options, className = '' }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; className?: string }) {
+export function Segmented<T extends string>({ value, onChange, options, className = '' }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; disabled?: boolean }[]; className?: string }) {
   return (
     <div role="tablist" className={`grid auto-cols-fr grid-flow-col rounded-xl bg-soft p-1 ${className}`}>
       {options.map((o) => (
@@ -211,8 +211,9 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
           key={o.value}
           role="tab"
           aria-selected={value === o.value}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={`min-h-10 rounded-lg px-3 text-sm font-semibold transition-colors ${value === o.value ? 'bg-white text-ink shadow-sm' : 'text-muted'}`}
+          className={`min-h-10 rounded-lg px-3 text-sm font-semibold transition-colors disabled:opacity-40 ${value === o.value ? 'bg-white text-ink shadow-sm' : 'text-muted'}`}
         >
           {o.label}
         </button>

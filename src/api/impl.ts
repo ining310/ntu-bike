@@ -464,6 +464,7 @@ export async function updateBike(bikeId: number, patch: { lockPassword?: string;
 export interface SlotInput {
   bikeId?: number
   landmarkId: number
+  openAt?: string | null // 未帶＝不變、null＝立即、字串＝指定開始時間（mock 不支援，一律立即）
   returnDeadline: string
   initLat: number
   initLng: number
@@ -778,15 +779,23 @@ export interface ParkingSpot {
   lat: number
   lng: number
   name: string
-  prob: number // 預估該時段被借走的機率（%）
+  perHour: number // 平日此時段附近平均每小時被借幾次
   level: 0 | 1 | 2 | 3 | 4
   reason: string
+}
+export interface ParkingStation {
+  sno: string
+  name: string
+  lat: number
+  lng: number
+  shortage: number // 此時段平日快照中沒有可借車輛的比例（0–1）
 }
 export interface ParkingDemand {
   hour: number
   cellMeters: number
   cells: ParkingCell[]
   top: ParkingSpot[] // 前三名（彼此相距 80 公尺以上）
+  stations: ParkingStation[]
 }
 
 type Bump = [number, number, number] // 中心時刻、寬度（小時）、振幅
@@ -853,7 +862,7 @@ function rawScore(g: DemandGrid, k: number[], h: number) {
   for (let i = 0; i < k.length; i++) v += g.sources[i].weight * profileAt(PROFILES[g.sources[i].profile], h) * k[i]
   return v
 }
-function describe(g: DemandGrid, k: number[], h: number): { name: string; lv: 0 | 1 | 2 | 3 | 4; prob: number; reason: string } {
+function describe(g: DemandGrid, k: number[], h: number): { name: string; lv: 0 | 1 | 2 | 3 | 4; perHour: number; reason: string } {
   const nm = Math.min(1, rawScore(g, k, h) / g.max)
   const lv = (nm < 0.16 ? 0 : nm < 0.32 ? 1 : nm < 0.52 ? 2 : nm < 0.76 ? 3 : 4) as 0 | 1 | 2 | 3 | 4
   let bi = 0
@@ -869,7 +878,7 @@ function describe(g: DemandGrid, k: number[], h: number): { name: string; lv: 0 
   return {
     name: lv === 0 ? '人流較少的位置' : `${src.name}附近`,
     lv,
-    prob: Math.round(20 + 72 * nm),
+    perHour: Math.round(nm * 30) / 10,
     reason: lv === 0 ? '附近很少人借車，較不容易被借走' : PROFILES[src.profile].why,
   }
 }
@@ -889,9 +898,9 @@ export async function getParkingDemand(hour: number): Promise<ParkingDemand> {
     const near = picked.some((p) => Math.hypot((p.lat - x.c.lat) * M_PER_LAT, (p.lng - x.c.lng) * M_PER_LAT * Math.cos((x.c.lat * Math.PI) / 180)) <= 80)
     if (near) continue
     picked.push(x.c)
-    top.push({ lat: x.c.lat, lng: x.c.lng, name: x.d.name, prob: x.d.prob, level: x.d.lv, reason: x.d.reason })
+    top.push({ lat: x.c.lat, lng: x.c.lng, name: x.d.name, perHour: x.d.perHour, level: x.d.lv, reason: x.d.reason })
   }
-  const out: ParkingDemand = { hour: h, cellMeters: CELL_M, cells: scored.map((x) => ({ lat: x.c.lat, lng: x.c.lng, level: x.d.lv as 1 | 2 | 3 | 4 })), top }
+  const out: ParkingDemand = { hour: h, cellMeters: CELL_M, cells: scored.map((x) => ({ lat: x.c.lat, lng: x.c.lng, level: x.d.lv as 1 | 2 | 3 | 4 })), top, stations: [] }
   demandCache.set(h, out)
   return out
 }
@@ -907,7 +916,7 @@ export async function getParkingScore(hour: number, lat: number, lng: number): P
     return Math.exp(-(dx * dx + dy * dy) / (2 * s.sigma * s.sigma))
   })
   const d = describe(g, k, h)
-  return { lat, lng, name: d.name, prob: d.prob, level: d.lv, reason: d.reason }
+  return { lat, lng, name: d.name, perHour: d.perHour, level: d.lv, reason: d.reason }
 }
 
 /* ---------------- 搜尋事件（真實系統寫入 MongoDB） ---------------- */

@@ -4,6 +4,7 @@ import { listDepartments, lookupUserName, register } from './accounts.mjs'
 import { createBike, getBikeDetail, getSlotForEdit, listMyBikes, updateBike } from './bikes.mjs'
 import * as admin from './admin.mjs'
 import { clearanceAlerts, leaderboard, listLandmarks, myClearanceAlerts } from './catalog.mjs'
+import { parkingDemand, parkingScore } from './parking.mjs'
 import { stations } from './ybike.mjs'
 import { adminListReports, createReport, listMyReports, reportPhoto, resolveReport } from './reports.mjs'
 import { closeSlot, updateSlot } from './slots.mjs'
@@ -15,6 +16,9 @@ import {
 
 const sessionSeconds = 8 * 60 * 60
 const cookieName = 'ntubike_session'
+
+// 查詢參數轉數字；缺少時為 NaN，由各功能回報參數不正確
+const number = (value) => (value === null || value === '' ? NaN : Number(value))
 
 function getToken(request) {
   return request.headers.cookie?.match(/(?:^|;\s*)ntubike_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? null
@@ -151,6 +155,15 @@ export function createApiHandler(db, searchLogs) {
       await requireAdmin(db, request)
       const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30))
       json(response, 200, await analyzeSearches(db, searchLogs, { days }))
+    }],
+    ['GET', /^\/api\/parking\/demand$/, async (request, response, url) => {
+      await requireUser(db, request)
+      json(response, 200, await parkingDemand(db, number(url.searchParams.get('hour'))))
+    }],
+    ['GET', /^\/api\/parking\/score$/, async (request, response, url) => {
+      await requireUser(db, request)
+      const { searchParams: q } = url
+      json(response, 200, await parkingScore(db, number(q.get('hour')), number(q.get('lat')), number(q.get('lng'))))
     }],
     ['GET', /^\/api\/stations$/, async (_request, response) => json(response, 200, await stations(db))],
     ['GET', /^\/api\/time$/, async (_request, response) => {

@@ -95,27 +95,39 @@ export async function listSlots(db, userId, position) {
 export const deadlineFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/
 const slotExists = () => new ApiError(409, 'SLOT_EXISTS', '此單車已有進行中的開放時段，請待時段結束或完成還車')
 
-async function slotTimes(db, input) {
+// 開放起始時間：未指定（或已過）即「立即」；也可指定營運時間內、最多到明天的時刻
+export function parseOpenAt(openAt) {
+  if (openAt === undefined || openAt === null) return null
+  if (typeof openAt !== 'string' || !deadlineFormat.test(openAt)) {
+    throw new ApiError(400, 'INVALID', '開始時間須為含時區的 ISO 8601 日期時間')
+  }
+  return openAt
+}
+
+export async function slotTimes(db, deadline, openAt) {
   const { rows: [times] } = await db.query(`WITH timing AS MATERIALIZED (
-      SELECT app_now() AS opened, $1::timestamptz AS deadline
+      SELECT GREATEST(app_now(), COALESCE($2::timestamptz, app_now())) AS opened, $1::timestamptz AS deadline, app_now() AS now_at
     )
     SELECT opened::text AS open_at, deadline::text AS return_deadline,
       (opened AT TIME ZONE 'Asia/Taipei')::time >= TIME '07:00'
         AND (opened AT TIME ZONE 'Asia/Taipei')::time < TIME '22:00' AS operating,
+      (opened AT TIME ZONE 'Asia/Taipei')::date <= (now_at AT TIME ZONE 'Asia/Taipei')::date + 1 AS near_future,
       (opened AT TIME ZONE 'Asia/Taipei')::date = (deadline AT TIME ZONE 'Asia/Taipei')::date AS same_day,
       (deadline AT TIME ZONE 'Asia/Taipei')::time <= TIME '22:00' AS before_close,
       deadline >= opened + INTERVAL '10 minutes' AS enough_time
-    FROM timing`, [input])
+    FROM timing`, [deadline, openAt])
 
   if (!times.operating) throw new ApiError(409, 'OUT_OF_HOURS', '營運時間為 07:00 至 22:00')
-  if (!times.same_day) throw new ApiError(400, 'INVALID', '歸還期限須為台北時間當日')
+  if (!times.near_future) throw new ApiError(400, 'INVALID', '開始時間最多只能設定到明天')
+  if (!times.same_day) throw new ApiError(400, 'INVALID', '歸還期限須與開始時間同一天（台北時間）')
   if (!times.before_close) throw new ApiError(400, 'INVALID', '歸還期限最晚為 22:00')
-  if (!times.enough_time) throw new ApiError(400, 'INVALID', '歸還期限須晚於現在至少 10 分鐘')
+  if (!times.enough_time) throw new ApiError(400, 'INVALID', '歸還期限須晚於開始時間至少 10 分鐘')
   return times
 }
 
 export async function createSlot(db, userId, input) {
   const { bikeId, landmarkId, returnDeadline, initLat, initLng, initPhoto, allowedRadius } = input
+  const openAt = parseOpenAt(input.openAt)
   if (!Number.isSafeInteger(bikeId) || bikeId < 1 || !Number.isSafeInteger(landmarkId) || landmarkId < 1) {
     throw new ApiError(400, 'INVALID', '單車或地標編號不正確')
   }
@@ -144,12 +156,12 @@ export async function createSlot(db, userId, input) {
     if (!landmark.rowCount) throw new ApiError(400, 'INVALID', '請選擇可用的停放地標')
     const { rows: [previous] } = await client.query(`SELECT slot_id FROM available_slot
       WHERE bike_id = $1 AND status IN ('Open', 'Unreturned') FOR UPDATE`, [bikeId])
-    const times = await slotTimes(client, returnDeadline)
+    const times = await slotTimes(client, returnDeadline, openAt)
     if (previous) {
       const closed = await client.query(`UPDATE available_slot s SET status = 'Closed'
-        WHERE slot_id = $1 AND status = 'Open' AND return_deadline <= $2 AND NOT EXISTS (
+        WHERE slot_id = $1 AND status = 'Open' AND return_deadline <= app_now() AND NOT EXISTS (
           SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.status IN ('Ongoing', 'Overdue')
-        )`, [previous.slot_id, times.open_at])
+        )`, [previous.slot_id])
       if (!closed.rowCount) throw slotExists()
     }
 

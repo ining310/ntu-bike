@@ -6,7 +6,7 @@ export const usingBackend = import.meta.env.VITE_API !== 'mock'
 const impl: typeof mock = usingBackend ? http : mock
 
 export { ApiError, bikeTitle } from './impl'
-export type { LatLng, SearchLogInput, SlotInput, ParkingCell, ParkingDemand, ParkingSpot } from './impl'
+export type { LatLng, SearchLogInput, SlotInput, ParkingCell, ParkingDemand, ParkingSpot, ParkingStation } from './impl'
 
 export const login: typeof impl.login = ((...a: Parameters<typeof impl.login>) => impl.login(...a).then((r) => structuredClone(r))) as typeof impl.login
 export const register: typeof impl.register = ((...a: Parameters<typeof impl.register>) => impl.register(...a).then((r) => structuredClone(r))) as typeof impl.register
