@@ -1,0 +1,668 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{article} % 規範：最多二十面 A4 紙。
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{fullpage}
+\usepackage{listings}
+\usepackage{url}
+\usepackage{float}
+\usepackage{adjustbox}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage[normalem]{ulem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,matrix,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+
+% for Chinese
+\usepackage{fontspec}
+\usepackage[BoldFont, SlantFont]{xeCJK}
+\setCJKmainfont{Noto Serif CJK TC}
+\renewcommand{\baselinestretch}{1.08}
+
+\parskip=3pt
+\parindent=22pt
+\setlength{\emergencystretch}{3em}
+\setlength{\textheight}{24.4cm}
+\setlength{\topmargin}{-1.2cm}
+\setlength{\textwidth}{16.6cm}
+\setlength{\oddsidemargin}{-0.5cm}
+
+\renewcommand{\arraystretch}{0.95}
+\setlength{\tabcolsep}{3.5pt}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.92}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.75}
+
+% 識別字中的底線可直接輸入，並避免識別字被斷行拆開
+\usepackage[strings]{underscore}
+
+\definecolor{commentGreen}{RGB}{0, 96, 0}
+\definecolor{stringGray}{RGB}{109, 109, 109}
+\lstset{
+  belowcaptionskip=0.3\baselineskip,
+  breaklines=true,
+  frame=L,
+  language=SQL,
+  showstringspaces=false,
+  basicstyle=\linespread{1.0}\ttfamily\scriptsize,
+  aboveskip=3pt,
+  belowskip=2pt,
+  keywordstyle=\bfseries\color{blue},
+  morekeywords={RETURNING, LATERAL, CONFLICT, NOTHING, FILTER, OVER, COALESCE, RESTRICT, CASCADE, ROLLBACK, COMMIT, BEGIN, WITH, EXISTS, MATERIALIZED, ORDINALITY},
+  commentstyle=\color{commentGreen},
+  stringstyle=\color{stringGray},
+  captionpos=b,
+}
+
+\renewcommand{\abstractname}{\bf 摘要}
+\renewcommand{\tablename}{表}
+\renewcommand{\figurename}{圖}
+\renewcommand{\lstlistingname}{程式碼}
+\renewcommand{\refname}{\bf 參考文獻}
+\graphicspath{{figures/}}
+
+% \fkarrow{來源欄位}{目標欄位}{繞線的水平位置}{向下繞出的距離}
+\newcommand{\fkarrow}[4]{%
+  \coordinate (tmpA) at ($(#1.south)+(0,-#4)$);
+  \coordinate (tmpB) at (tmpA -| #3,0);
+  \coordinate (tmpC) at ($(#2.south -| #3,0)+(0,-0.3)$);
+  \coordinate (tmpD) at ($(#2.south)+(0,-0.3)$);
+  \draw[-{Stealth[length=1.4mm]}, line width=0.3pt]
+    (#1.south) -- (tmpA) -- (tmpB) -- (tmpC) -- (tmpD) -- (#2.south);
+}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries 資料庫管理（115-1）期末專案報告}\\[3pt]
+{\large 台大 P2P 單車互助平台}\\[4pt]
+第 21 組：高婧窈 B10A01244、黃昱祺 B11303006、黃亮諭 B11611044、蔡伊甯 B11901131\\
+2026 年 12 月 14 日\\
+\href{https://github.com/ining310/ntu-bike}{GitHub 專案連結}、\href{https://www.youtube.com/}{展示影片連結（待補）}
+\end{center}
+
+\section{系統分析}
+
+\subsection{系統介紹}
+
+YouBike 是臺灣公辦民營的公共自行車租賃系統，但車輛調度以站點為單位，熱門時段熱門站點容易被借光，使用者往往要找好幾個站才借得到車。同時，校本部深處有不少私人單車整天停在系館或宿舍旁的停車區閒置。本專案服務範圍限於國立臺灣大學校本部（不含水源校區等其他校區），目標是解決這種校園內部的供需錯置。
+
+我們開發的「台大 P2P 單車互助平台」讓學生在單車閒置時，把使用權暫時釋出給當下需要騎車的同學，類似 Airbnb 讓房東出租空閒的房屋，但媒合的是單車的使用時段，且全程不涉及金錢，改以信用評分維持責任感，也就是使用者提供單車累積貢獻，系統再依信用評分決定其借車資格。
+
+本系統的核心活動是車主與借車者之間的即時接力租借，不需要事前預約。車主決定一段開放時段（例如今天早上九點到下午五點），在這段時間內單車可被不同的借車者先後借用，但任一時刻只會有一位借車者在使用；歸還後若仍在開放時段內，單車就重新開放給下一位，直到車主設定的歸還死線為止。因此本系統的交易單位是整段開放時段，而不是個別一次租借。
+
+\subsection{使用者與功能概述}
+
+系統的使用者分為一般使用者（User）與業務經營者（Admin）。一般使用者是校內學生，可以隨時在車主與借車者兩種角色之間切換，不需分開註冊；業務經營者是平台的經營團隊，負責處理檢舉、停權違規使用者，並維護地標與淨空排程等基礎資料。資料分析師與系統管理員不使用本系統，分析師直接對資料庫執行第 \ref{subsec:analysis} 節的分析指令。註冊、登入、改密碼等一般功能採常見做法，不另贅述；註冊時學號須為學士班格式（\texttt{B} 加入學年 10 至 15、所選系所代碼的前三碼與三位流水號），且須與所選系所相符。
+
+車主可以註冊自己的單車（含車輛特徵與大鎖密碼），在不需用車時建立開放時段，過程中選擇停放地標、上傳停放實景照片與定位、設定容許還車半徑（10 至 500 公尺）與最晚歸還死線，開始時間可以立即，也可以指定今天或明天營運時間內的時刻；系統並依歷史借車資料推薦容易被借走的停放位置。若時段所在地標近期有校方公告的淨空（拖吊）排程，系統會提醒車主避開。時段開始被借用後即不可修改；車主之後可查看最後一位借車者留下的還車照片與定位以尋回單車，並對借車者評分。
+
+借車者可依目前定位與地標搜尋附近可借的單車，也可用「搜尋此區域」查詢地圖範圍內的單車。借用成功後才會顯示大鎖密碼，以及上一棒使用者留下的還車照片與定位；還車時必須上傳照片，且 GPS 定位須在容許半徑內，否則即時拒絕並提示移動。借還完成後，雙方可互相評價（1 至 5 分，評語選填）。任何使用者都可檢舉其他使用者的違規行為（亂停、破壞、密碼外流等），檢舉未必關聯某筆租借。此外，未註冊訪客也能查詢鄰近 YouBike 站點的換車率，作為備援，並瀏覽個人與系所的貢獻榮譽榜。
+
+業務經營者處理檢舉時，若檢舉成立，被檢舉者的帳號會被軟刪除（停權）；地標與淨空排程則以狀態欄位下架，不真正刪除資料。全域數據分析（換車率、熱點、搜尋行為等）為純分析功能，沒有操作介面。系所與 YouBike 站點資料由系統匯入，不提供操作介面。
+
+\subsection{業務規則}
+\label{subsec:rules}
+
+營運日為週一至週五，營運時間為 07:00 至 22:00，週末不營運（不可上架、不可借車），採單日租借。開放時段的起始時間在營運時間內且最晚到明天，最晚歸還時間與起始時間同日、不晚於 22:00，且至少晚 10 分鐘。同一台單車任一時刻最多只能有一個進行中（\texttt{Open} 或 \texttt{Unreturned}）的開放時段，重複上架會被拒絕並提示「請等目前時段結束」；同一開放時段任一時刻最多一位使用中（\texttt{Ongoing} 或 \texttt{Overdue}）的借車者，且一位使用者同一時間只能有一筆使用中租借。借車者的信用評分（車主給他的評分平均）低於 3.5 時暫停借車資格，但仍可擔任車主；尚無評價者不受限。時段逾期仍未歸還時，時段標示為 \texttt{Unreturned}、租借標示為 \texttt{Overdue}，且不再出現在搜尋結果。借用成功後才顯示大鎖密碼，車主可隨時更改且立即生效。評價的 \texttt{Comment}、檢舉的 \texttt{Rental_id} 與 \texttt{Evidence_Photo} 為選填；租借在還車前，\texttt{Actual_Return_At} 與還車定位、照片皆為空；檢舉在處理前，\texttt{Resolved_At} 為空。
+
+\section{系統設計}
+
+\subsection{ER Diagram}
+
+本系統的 ER Diagram 如圖 \ref{fig:er}，共有 11 個實體，分別是系所 \texttt{DEPARTMENT}、使用者 \texttt{USER}、單車 \texttt{BIKE}、校園地標 \texttt{LANDMARK}、淨空排程 \texttt{CLEARANCE_SCHEDULE}、開放時段 \texttt{AVAILABLE_SLOT}、租借紀錄 \texttt{RENTAL}、雙向評價 \texttt{RATING}、檢舉 \texttt{REPORT}、YouBike 站點 \texttt{YBIKE_STATION} 與站點歷史快照 \texttt{YBIKE_HISTORY}，以及 12 個關係，分別是 \texttt{AFFILIATED_WITH}、\texttt{OWNS}、\texttt{OPENS}、\texttt{HAS_LOCATION}、\texttt{SCHEDULED_AT}、\texttt{BORROWS}、\texttt{FULFILLS}、\texttt{HAS_RATING}、\texttt{FILES}、\texttt{AGAINST}、\texttt{CONCERNS} 與 \texttt{GENERATES}。其中 \texttt{RATING} 與 \texttt{YBIKE_HISTORY} 是弱實體，分別依附於 \texttt{RENTAL} 與 \texttt{YBIKE_STATION}；\texttt{Feature} 是 \texttt{BIKE} 的多值屬性；虛線橢圓（如 \texttt{Avg_Owner_Score}、\texttt{Contribution_Hours}、\texttt{Turnover_Rate}）是衍生屬性，不存為欄位，而於查詢時由 \texttt{RATING}、\texttt{RENTAL} 與 \texttt{YBIKE_HISTORY} 聚合。各屬性的意義、型別與限制見第 \ref{subsec:dd} 節。
+
+\texttt{FILES} 與 \texttt{AGAINST} 兩個關係都連接 \texttt{USER} 與 \texttt{REPORT}，因為同一位使用者在不同檢舉中可能是檢舉者或被檢舉者；\texttt{CONCERNS} 兩端皆為部分參與，因為並非每筆租借都被檢舉，檢舉也未必關聯租借。淨空排程以地標而非固定分區為單位，因為台大目前採行校方公告指定地點的浮動式淨空。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\textwidth]{er_diagram.png}
+\caption{本系統的 ER Diagram}
+\label{fig:er}
+\end{figure}
+
+\subsection{Relational Database Schema Diagram}
+\label{subsec:schema}
+
+圖 \ref{fig:schema} 由圖 \ref{fig:er} 轉換而來，共 12 個關聯，其中 11 個實體各對應一個關聯，多值屬性 \texttt{Feature} 另拆成 \texttt{BIKE_FEATURE(Bike_id, Feature)}。所有關係皆為一對多，因此在「多」的一方加外鍵，例如 \texttt{OWNS} 成為 \texttt{BIKE.Owner_id}、\texttt{AFFILIATED_WITH} 成為 \texttt{USER.Dept_id}；\texttt{FILES} 與 \texttt{AGAINST} 成為 \texttt{REPORT} 的 \texttt{Reporter_id} 與 \texttt{Target_id}，部分參與的 \texttt{CONCERNS} 成為允許 \texttt{NULL} 的 \texttt{REPORT.Rental_id}。兩個弱實體以 owner 的主鍵加部分鍵作為複合主鍵，即 \texttt{RATING(Rental_id, Rater_Role)} 與 \texttt{YBIKE_HISTORY(Sno, Update_Time)}。圖中底線為主鍵，箭頭由外鍵指向被參考的主鍵。
+
+\begin{figure}[H]
+\centering
+\resizebox{0.88\columnwidth}{!}{
+\begin{tikzpicture}[
+  cell/.style={draw, fill=gray!12, minimum height=5.2mm, inner sep=2.6pt, font=\ttfamily\scriptsize, anchor=center},
+  rlabel/.style={font=\bfseries\ttfamily\scriptsize},
+  every matrix/.style={matrix of nodes, nodes=cell, column sep=-\pgflinewidth, row sep=0pt, anchor=north west, ampersand replacement=\&},
+]
+\matrix (department) at (0,0) { \uline{Dept\_id} \& Dept\_Name \\ };
+\node[rlabel, anchor=south west] at (department.north west) {DEPARTMENT};
+\matrix (user) at (0,-1.55) { \uline{User\_id} \& User\_Name \& Password\_Hash \& Role \& Dept\_id \& Status \\ };
+\node[rlabel, anchor=south west] at (user.north west) {USER};
+\matrix (bike) at (0,-3.10) { \uline{Bike\_id} \& Owner\_id \& Lock\_Password\_Encrypted \& Lock\_Password\_Updated\_At \& Status \\ };
+\node[rlabel, anchor=south west] at (bike.north west) {BIKE};
+\matrix (bikefeature) at (0,-4.65) { \uline{Bike\_id} \& \uline{Feature} \\ };
+\node[rlabel, anchor=south west] at (bikefeature.north west) {BIKE\_FEATURE};
+\matrix (landmark) at (0,-6.20) { \uline{Landmark\_id} \& Landmark\_Name \& Center\_Lat \& Center\_Lng \& Status \\ };
+\node[rlabel, anchor=south west] at (landmark.north west) {LANDMARK};
+\matrix (clearance) at (0,-7.75) { \uline{Schedule\_id} \& Landmark\_id \& Scheduled\_Date \& Start\_Time \& End\_Time \& Status \\ };
+\node[rlabel, anchor=south west] at (clearance.north west) {CLEARANCE\_SCHEDULE};
+\matrix (slot) at (0,-9.30) { \uline{Slot\_id} \& Bike\_id \& Landmark\_id \& Open\_At \& Return\_Deadline \& Init\_Lat \& Init\_Lng \& Init\_Photo \& Allowed\_Radius \& Status \\ };
+\node[rlabel, anchor=south west] at (slot.north west) {AVAILABLE\_SLOT};
+\matrix (rental) at (0,-10.85) { \uline{Rental\_id} \& Borrower\_id \& Slot\_id \& Start\_At \& Actual\_Return\_At \& Return\_Lat \& Return\_Lng \& Return\_Photo \& Status \\ };
+\node[rlabel, anchor=south west] at (rental.north west) {RENTAL};
+\matrix (rating) at (0,-12.40) { \uline{Rental\_id} \& \uline{Rater\_Role} \& Score \& Comment \& Rated\_At \\ };
+\node[rlabel, anchor=south west] at (rating.north west) {RATING};
+\matrix (report) at (0,-13.95) { \uline{Report\_id} \& Reporter\_id \& Target\_id \& Rental\_id \& Report\_Type \& Evidence\_Photo \& Status \& Created\_At \& Resolved\_At \\ };
+\node[rlabel, anchor=south west] at (report.north west) {REPORT};
+\matrix (station) at (0,-15.50) { \uline{Sno} \& Sna \& Capacity \& Latitude \& Longitude \\ };
+\node[rlabel, anchor=south west] at (station.north west) {YBIKE\_STATION};
+\matrix (history) at (0,-17.05) { \uline{Sno} \& \uline{Update\_Time} \& Available\_Rent\_Bikes \& Available\_Return\_Bikes \\ };
+\node[rlabel, anchor=south west] at (history.north west) {YBIKE\_HISTORY};
+\fkarrow{user-1-5}{department-1-1}{-0.4}{0.15}
+\fkarrow{bike-1-2}{user-1-1}{-0.8}{0.15}
+\fkarrow{bikefeature-1-1}{bike-1-1}{-0.4}{0.15}
+\fkarrow{clearance-1-2}{landmark-1-1}{-0.4}{0.15}
+\fkarrow{slot-1-2}{bike-1-1}{-1.6}{0.15}
+\fkarrow{slot-1-3}{landmark-1-1}{-1.2}{0.30}
+\fkarrow{rental-1-2}{user-1-1}{-2.4}{0.15}
+\fkarrow{rental-1-3}{slot-1-1}{-0.4}{0.30}
+\fkarrow{rating-1-1}{rental-1-1}{-0.4}{0.15}
+\fkarrow{report-1-2}{user-1-1}{-2.8}{0.15}
+\fkarrow{report-1-3}{user-1-1}{-3.2}{0.30}
+\fkarrow{report-1-4}{rental-1-1}{-2.0}{0.45}
+\fkarrow{history-1-1}{station-1-1}{-0.4}{0.15}
+\end{tikzpicture}}
+\caption{本系統的 Relational Database Schema Diagram}
+\label{fig:schema}
+\end{figure}
+
+\subsection{Data Dictionary}
+\label{subsec:dd}
+
+表 \ref{tab:user} 至表 \ref{tab:history} 依序列出 12 張資料表的欄位相關資訊，合起來是本系統的 data dictionary。本報告的表名一律以大寫表示；資料庫中實際為小寫，且 \texttt{USER} 因為是保留字，實際命名為 \texttt{app_user}。外來鍵的 On Delete 依同一準則決定，指向主檔（\texttt{USER}、\texttt{BIKE}、\texttt{LANDMARK}、\texttt{AVAILABLE_SLOT}、\texttt{YBIKE_STATION}）或交易檔（\texttt{RENTAL}）者一律 Restrict，避免刪除一筆資料時連帶刪除他人的交易紀錄；只有弱實體與多值屬性表格（\texttt{RATING}、\texttt{YBIKE_HISTORY}、\texttt{BIKE_FEATURE}）對其 owner 的外來鍵為 Cascade，因為這些資料脫離 owner 沒有獨立意義。On Update 全部為 Restrict。
+
+\newcommand{\ddhead}{\toprule Column Name & Meaning & Data Type & Key & Constraint & Domain \\ \midrule}
+\newcommand{\ddbegin}{\begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{2.5pt}\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{1.8cm} >{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{2.6cm}@{}}}
+\newcommand{\ddend}[2]{\bottomrule\end{tabular}\caption{資料表 \texttt{#1} 的欄位相關資訊}\label{tab:#2}\end{table}}
+
+\ddbegin\ddhead
+\texttt{User_id} & 學號 & varchar (20) & PK & Not Null & ~ \\
+\texttt{User_Name} & 姓名或暱稱 & varchar (50) & ~ & Not Null & ~ \\
+\texttt{Password_Hash} & 密碼雜湊值 & varchar (255) & ~ & Not Null & ~ \\
+\texttt{Role} & 身分權限 & varchar (10) & ~ & Not Null & \{User, Admin\} \\
+\texttt{Dept_id} & 系所代碼 & varchar (10) & FK: \texttt{DEPARTMENT(Dept_id)} & Not Null & ~ \\
+\texttt{Status} & 帳號狀態 & varchar (10) & ~ & Not Null & \{Active, Deleted\} \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Dept_id}: \texttt{DEPARTMENT(Dept_id)}} & Restrict & Restrict & ~ & ~ \\
+\ddend{USER}{user}
+
+\ddbegin\ddhead
+\texttt{Dept_id} & 系所代碼 & varchar (10) & PK & Not Null & ~ \\
+\texttt{Dept_Name} & 系所名稱 & varchar (50) & ~ & Not Null, Unique & ~ \\
+\ddend{DEPARTMENT}{department}
+
+\ddbegin\ddhead
+\texttt{Bike_id} & 車輛代號 & bigint & PK & Not Null & ~ \\
+\texttt{Owner_id} & 車主學號 & varchar (20) & FK: \texttt{USER(User_id)} & Not Null & ~ \\
+\texttt{Lock_Password_Encrypted} & 大鎖密碼 (加密後) & text & ~ & Not Null & ~ \\
+\texttt{Lock_Password_Updated_At} & 大鎖密碼最後更新時間 & timestamptz & ~ & Not Null & ~ \\
+\texttt{Status} & 車輛狀態 & varchar (20) & ~ & Not Null & \{Available, Maintenance, Removed\} \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Owner_id}: \texttt{USER(User_id)}} & Restrict & Restrict & ~ & ~ \\
+\ddend{BIKE}{bike}
+
+\ddbegin\ddhead
+\texttt{Bike_id} & 車輛代號 & bigint & PK, FK: \texttt{BIKE(Bike_id)} & Not Null & ~ \\
+\texttt{Feature} & 車輛特徵 & varchar (50) & PK & Not Null & ~ \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Bike_id}: \texttt{BIKE(Bike_id)}} & Cascade & Restrict & ~ & ~ \\
+\ddend{BIKE_FEATURE}{bikefeature}
+
+\ddbegin\ddhead
+\texttt{Landmark_id} & 地標代號 & bigint & PK & Not Null & ~ \\
+\texttt{Landmark_Name} & 地標名稱 & varchar (50) & ~ & Not Null, Unique & ~ \\
+\texttt{Center_Lat} & 中心緯度 & decimal (10,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Center_Lng} & 中心經度 & decimal (11,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Status} & 地標狀態 & varchar (10) & ~ & Not Null & \{Active, Deleted\} \\
+\ddend{LANDMARK}{landmark}
+
+\ddbegin\ddhead
+\texttt{Schedule_id} & 排程代號 & bigint & PK & Not Null & ~ \\
+\texttt{Landmark_id} & 地標代號 & bigint & FK: \texttt{LANDMARK(Landmark_id)} & Not Null & ~ \\
+\texttt{Scheduled_Date} & 預定執行日期 & date & ~ & Not Null & ~ \\
+\texttt{Start_Time} & 開始時間 & time & ~ & Not Null & ~ \\
+\texttt{End_Time} & 結束時間 & time & ~ & Not Null, \texttt{End_Time} $>$ \texttt{Start_Time} & ~ \\
+\texttt{Status} & 排程狀態 & varchar (10) & ~ & Not Null & \{Planned, Completed, Cancelled\} \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Landmark_id}: \texttt{LANDMARK(Landmark_id)}} & Restrict & Restrict & ~ & ~ \\
+\ddend{CLEARANCE_SCHEDULE}{clearance}
+
+\ddbegin\ddhead
+\texttt{Slot_id} & 開放時段代號 & bigint & PK & Not Null & ~ \\
+\texttt{Bike_id} & 車輛代號 & bigint & FK: \texttt{BIKE(Bike_id)} & Not Null & ~ \\
+\texttt{Landmark_id} & 停放地標代號 & bigint & FK: \texttt{LANDMARK(Landmark_id)} & Not Null & ~ \\
+\texttt{Open_At} & 開放起始時間 & timestamptz & ~ & Not Null & 時刻 07:00 起 \\
+\texttt{Return_Deadline} & 最晚歸還時間 & timestamptz & ~ & Not Null, 晚於 \texttt{Open_At} 且同日 & 時刻至 22:00 \\
+\texttt{Init_Lat} & 車主停放緯度 & decimal (10,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Init_Lng} & 車主停放經度 & decimal (11,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Init_Photo} & 車主停放實景照 & varchar (255) & ~ & Not Null & ~ \\
+\texttt{Allowed_Radius} & 容許還車半徑 (公尺) & int & ~ & Not Null & 10--500 \\
+\texttt{Status} & 時段狀態 & varchar (10) & ~ & Not Null & \{Open, Closed, Cancelled, Unreturned\} \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Bike_id}: \texttt{BIKE(Bike_id)}} & Restrict & Restrict & ~ & ~ \\
+\multicolumn{2}{l}{\texttt{Landmark_id}: \texttt{LANDMARK(Landmark_id)}} & Restrict & Restrict & ~ & ~ \\
+\ddend{AVAILABLE_SLOT}{slot}
+
+\ddbegin\ddhead
+\texttt{Rental_id} & 租借紀錄代號 & bigint & PK & Not Null & ~ \\
+\texttt{Borrower_id} & 借車者學號 & varchar (20) & FK: \texttt{USER(User_id)} & Not Null & ~ \\
+\texttt{Slot_id} & 開放時段代號 & bigint & FK: \texttt{AVAILABLE_SLOT(Slot_id)} & Not Null & ~ \\
+\texttt{Start_At} & 實際借車時間 & timestamptz & ~ & Not Null & ~ \\
+\texttt{Actual_Return_At} & 實際還車時間 & timestamptz & ~ & 若非 \texttt{NULL} 須晚於 \texttt{Start_At} & ~ \\
+\texttt{Return_Lat} & 還車緯度 & decimal (10,8) & ~ & \texttt{Returned} 時不得為 \texttt{NULL} & ~ \\
+\texttt{Return_Lng} & 還車經度 & decimal (11,8) & ~ & \texttt{Returned} 時不得為 \texttt{NULL} & ~ \\
+\texttt{Return_Photo} & 還車實景照 & varchar (255) & ~ & \texttt{Returned} 時不得為 \texttt{NULL} & ~ \\
+\texttt{Status} & 租借狀態 & varchar (10) & ~ & Not Null & \{Ongoing, Returned, Overdue\} \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Borrower_id}: \texttt{USER(User_id)}} & Restrict & Restrict & ~ & ~ \\
+\multicolumn{2}{l}{\texttt{Slot_id}: \texttt{AVAILABLE_SLOT(Slot_id)}} & Restrict & Restrict & ~ & ~ \\
+\ddend{RENTAL}{rental}
+
+\ddbegin\ddhead
+\texttt{Rental_id} & 租借紀錄代號 & bigint & PK, FK: \texttt{RENTAL(Rental_id)} & Not Null & ~ \\
+\texttt{Rater_Role} & 評價者角色 & varchar (10) & PK & Not Null & \{Owner, Borrower\} \\
+\texttt{Score} & 評分 & int & ~ & Not Null & 1--5 \\
+\texttt{Comment} & 評語 & varchar (255) & ~ & ~ & ~ \\
+\texttt{Rated_At} & 評價時間 & timestamptz & ~ & Not Null & ~ \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Rental_id}: \texttt{RENTAL(Rental_id)}} & Cascade & Restrict & ~ & ~ \\
+\ddend{RATING}{rating}
+
+\ddbegin\ddhead
+\texttt{Report_id} & 檢舉代號 & bigint & PK & Not Null & ~ \\
+\texttt{Reporter_id} & 檢舉者學號 & varchar (20) & FK: \texttt{USER(User_id)} & Not Null & ~ \\
+\texttt{Target_id} & 被檢舉者學號 & varchar (20) & FK: \texttt{USER(User_id)} & Not Null, 不同於 \texttt{Reporter_id} & ~ \\
+\texttt{Rental_id} & 相關租借代號 & bigint & FK: \texttt{RENTAL(Rental_id)} & ~ & ~ \\
+\texttt{Report_Type} & 檢舉類型 & varchar (20) & ~ & Not Null & \{Abandoned, Vandalism, Password\_Leak, Other\} \\
+\texttt{Evidence_Photo} & 佐證照片 & varchar (255) & ~ & ~ & ~ \\
+\texttt{Status} & 處理狀態 & varchar (10) & ~ & Not Null, Default 'Pending' & \{Pending, Upheld, Rejected\} \\
+\texttt{Created_At} & 建立時間 & timestamptz & ~ & Not Null & ~ \\
+\texttt{Resolved_At} & 結案時間 & timestamptz & ~ & 僅 \texttt{Pending} 時為 \texttt{NULL} & ~ \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Reporter_id}, \texttt{Target_id}: \texttt{USER(User_id)}} & Restrict & Restrict & ~ & ~ \\
+\multicolumn{2}{l}{\texttt{Rental_id}: \texttt{RENTAL(Rental_id)}} & Restrict & Restrict & ~ & ~ \\
+\ddend{REPORT}{report}
+
+\ddbegin\ddhead
+\texttt{Sno} & 站點代號 & varchar (20) & PK & Not Null & ~ \\
+\texttt{Sna} & 場站名稱 & varchar (100) & ~ & Not Null, Unique & ~ \\
+\texttt{Capacity} & 總停車格數 & int & ~ & Not Null & $\geq 0$ \\
+\texttt{Latitude} & 站點緯度 & decimal (10,8) & ~ & Not Null & ~ \\
+\texttt{Longitude} & 站點經度 & decimal (11,8) & ~ & Not Null & ~ \\
+\ddend{YBIKE_STATION}{station}
+
+\ddbegin\ddhead
+\texttt{Sno} & 站點代號 & varchar (20) & PK, FK: \texttt{YBIKE_STATION(Sno)} & Not Null & ~ \\
+\texttt{Update_Time} & 快照時間點 & timestamptz & PK & Not Null & ~ \\
+\texttt{Available_Rent_Bikes} & 可借車輛數 & int & ~ & Not Null & $\geq 0$ \\
+\texttt{Available_Return_Bikes} & 可還空位數 & int & ~ & Not Null & $\geq 0$ \\
+\midrule Referential triggers & ~ & On Delete & On Update & ~ & ~ \\ \midrule
+\multicolumn{2}{l}{\texttt{Sno}: \texttt{YBIKE_STATION(Sno)}} & Cascade & Restrict & ~ & ~ \\
+\ddend{YBIKE_HISTORY}{history}
+
+\texttt{YBIKE_HISTORY} 保留的是細粒度的歷史快照，作為計算換車率的原始資料（例如以相鄰快照的可借車數變化量估計借出與歸還次數）；使用者看到的換車率是即時聚合的衍生結果，不另外儲存。
+
+\subsection{實作與計畫書的差異}
+
+實作時我們對計畫書的設計做了以下調整。大鎖密碼需要在借用成功後顯示給借車者，無法使用單向雜湊，因此 \texttt{Lock_Password_Hash} 改為以 AES-256-GCM 加密的 \texttt{Lock_Password_Encrypted}（金鑰由環境變數提供）；時間欄位一律使用含時區的 \texttt{timestamptz}；照片內容另存於 \texttt{SLOT_PHOTO}、\texttt{RENTAL_PHOTO}、\texttt{REPORT_PHOTO} 三張以主鍵一對一的資料表（欄位 \texttt{bytea}），主表只存路徑，以免大型二進位資料拖慢主表查詢；登入狀態存於 \texttt{APP_SESSION}（只存權杖的雜湊與到期時間）；另外增加 \texttt{Start_Time < End_Time}、評分範圍、\texttt{Returned} 租借須有還車資訊、檢舉者不得為被檢舉者等 CHECK 約束，以及落實第 \ref{subsec:rules} 節規則的三條部分唯一索引（見第 \ref{subsec:performance} 節）。
+
+\subsection{正規化分析}
+\label{subsec:norm}
+
+\textbf{設計取捨}。我們依 informal design guidelines 取捨：12 張表明確分為主檔與交易檔，主檔用自然鍵或穩定代碼、交易檔用代理鍵；系所獨立成 \texttt{DEPARTMENT}，避免拼法不一致，且轉系後學號不變、系所會變，所以系所不能由學號推導；\texttt{USER} 的衍生屬性與「上一棒還車照片」不物化，改在查詢時計算，避免多表同步寫入；雙向評價獨立成 \texttt{RATING}，避免在 \texttt{RENTAL} 中產生大量 \texttt{NULL}；每條外來鍵都參考被參考表的候選鍵，確保 join 不產生 spurious tuples。
+
+{\raggedright \textbf{候選鍵與功能相依性}。各關聯的候選鍵如下。\texttt{DEPARTMENT} 為 \texttt{\{Dept_id\}} 與 \texttt{\{Dept_Name\}}；\texttt{LANDMARK} 為 \texttt{\{Landmark_id\}} 與 \texttt{\{Landmark_Name\}}；\texttt{YBIKE_STATION} 為 \texttt{\{Sno\}} 與 \texttt{\{Sna\}}；\texttt{BIKE_FEATURE} 為 \texttt{\{Bike_id, Feature\}}；\texttt{RATING} 為 \texttt{\{Rental_id, Rater_Role\}}；\texttt{YBIKE_HISTORY} 為 \texttt{\{Sno, Update_Time\}}；其餘 6 張表（\texttt{USER}、\texttt{BIKE}、\texttt{CLEARANCE_SCHEDULE}、\texttt{AVAILABLE_SLOT}、\texttt{RENTAL}、\texttt{REPORT}）各只有學號或代理鍵這一個候選鍵。每張表的核心功能相依，都是候選鍵決定該表所有其他屬性，例如 \texttt{\{Rental_id\}} $\to$ \texttt{\{Borrower_id, Slot_id, Start_At, Actual_Return_At, Return_Lat, Return_Lng, Return_Photo, Status\}}，以及 \texttt{\{Rental_id, Rater_Role\}} $\to$ \texttt{\{Score, Comment, Rated_At\}}。\par}
+
+\textbf{正規形式}。定義依課程投影片。1NF 要求所有屬性皆為不可分割的單一值：多值屬性 \texttt{Feature} 已拆成 \texttt{BIKE_FEATURE}，\texttt{RATING} 以複合鍵取代一列存兩種評價，因此符合。2NF 要求每個非主要屬性（nonprime attribute）都不部分相依於任何候選鍵；部分相依只可能發生在候選鍵含多個屬性的關聯，12 張表中 9 張的候選鍵皆為單一屬性，\texttt{BIKE_FEATURE} 是 all-key 關聯而沒有非主要屬性，只需檢驗 \texttt{RATING} 與 \texttt{YBIKE_HISTORY}，兩者的非主要屬性都必須同時知道完整複合鍵才能決定，故符合。BCNF 要求每一個功能相依 $X \to Y$ 的 $X$ 都是 superkey；上列各功能相依的決定者都是所屬關聯的候選鍵，因此 12 張表皆符合 BCNF，也必然符合允許 $Y$ 為主要屬性的 3NF，且不存在非主要屬性決定另一個非主要屬性的遞移相依。
+
+4NF 要求對每一個非平凡的 MVD $X \twoheadrightarrow Y$，$X$ 都是 superkey；其中 MVD 為平凡是指 $Y \subseteq X$ 或 $X \cup Y = R$。本系統各關聯的非主要屬性都由候選鍵以功能相依決定，沒有彼此獨立的多值事實，因此關聯中的 MVD 都只是由這些功能相依推得，左方為 superkey。\texttt{BIKE_FEATURE} 的 \texttt{Bike_id} $\twoheadrightarrow$ \texttt{Feature} 因 $X \cup Y = R$ 而為平凡；它也沒有 $X = \emptyset$ 的 MVD，因為每台單車各有自己的特徵，兩個欄位並非互相獨立的笛卡兒乘積。反例是把車輛特徵與車輛照片兩個彼此獨立的多值事實放在同一張關聯 \texttt{(Bike_id, Feature, Photo)}，此時 \texttt{Bike_id} $\twoheadrightarrow$ \texttt{Feature} 與 \texttt{Bike_id} $\twoheadrightarrow$ \texttt{Photo} 都是非平凡的，而候選鍵是三個屬性全體，\texttt{Bike_id} 不是 superkey，違反 4NF；我們把多值事實分開存放，避免了這個情形。因此 12 張資料表都符合 4NF。
+
+\subsection{前端設計}
+
+前端是單頁網站（React、TypeScript、Vite），以手機尺寸為主，桌機瀏覽器置中顯示。底部分頁分為地圖探索、我的單車、紀錄與帳號。地圖頁同時顯示共享單車與 YouBike 站點，可依地標或車輛特徵搜尋，也可拖曳地圖後按「搜尋此區域」；借用、還車（拍照並以 GPS 驗證）、評價、開放時段（含推薦停放地點）等操作皆為表單與底部面板。業務經營者登入後轉入後台，分為檢舉處理、使用者與停權、地標維護與淨空排程四頁。所有權限判斷以後端為準，前端只做即時回饋與防呆；操作失敗時顯示後端回傳的中文錯誤訊息。訪客只可瀏覽地圖、單車詳情、評價與榮譽榜。
+
+\subsection{前後端整合}
+
+系統架構如圖 \ref{fig:architecture}，遵循 client-server 架構，前端是瀏覽器中的單頁應用程式，只透過 \texttt{fetch} 呼叫後端的 REST API，不直接連線資料庫；後端是 Node.js 的 HTTP 服務，以連線池連到 PostgreSQL 與 MongoDB。多個瀏覽器分頁或裝置可以同時連到同一個後端，各自以不同帳號登入。前後端以 JSON 交換資料，失敗時回傳 HTTP 狀態碼與錯誤代碼，例如搶車失敗為 409 與 \texttt{SLOT_IN_USE}；登入後後端發出隨機權杖並放在 HttpOnly cookie，資料庫只存其雜湊。後端共提供 49 條 API，表 \ref{tab:api} 列出主要的路徑。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, minimum height=8mm, minimum width=26mm, font=\small, align=center, fill=gray!8},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.4pt}]
+\node[box] (b1) at (0,1.0) {瀏覽器 A\\（React SPA）};
+\node[box] (b2) at (0,-0.4) {瀏覽器 B\\（React SPA）};
+\node[box, minimum width=30mm, minimum height=14mm] (api) at (6.4,0.3) {Node.js 後端\\REST API／交易與鎖};
+\node[box] (pg) at (12.4,1.0) {PostgreSQL\\（交易資料）};
+\node[box] (mg) at (12.4,-0.4) {MongoDB\\（搜尋事件）};
+\draw[arr] (b1.east) -- node[above, font=\scriptsize, pos=0.5] {HTTP /api (JSON)} (api.west |- b1.east);
+\draw[arr] (b2.east) -- (api.west |- b2.east);
+\draw[arr] (api.east |- pg.west) -- node[above, font=\scriptsize] {SQL} (pg.west);
+\draw[arr] (api.east |- mg.west) -- node[below, font=\scriptsize] {insert／aggregate} (mg.west);
+\end{tikzpicture}
+\caption{本系統的架構}
+\label{fig:architecture}
+\end{figure}
+
+\begin{table}[H]
+\centering\scriptsize
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{9.2cm} >{\raggedright\arraybackslash}p{5.2cm}@{}}
+\toprule
+方法 & 路徑 & 說明 \\
+\midrule
+POST & \texttt{/api/auth/register}、\texttt{/api/auth/login}、\texttt{/api/auth/logout} & 註冊、登入、登出 \\
+GET & \texttt{/api/slots?lat=\&lng=}、\texttt{/api/slots/:id} & 附近可借單車、時段詳情 \\
+POST & \texttt{/api/slots}、\texttt{/api/slots/:id/borrow} & 建立開放時段、借車 \\
+POST & \texttt{/api/rentals/:id/return}、\texttt{/api/rentals/:id/ratings} & 還車（距離驗證）、評價 \\
+GET & \texttt{/api/rentals/:id}、\texttt{/api/rentals/:id/lock-password} & 租借詳情（含上一棒）、大鎖密碼 \\
+GET & \texttt{/api/parking/demand}、\texttt{/api/parking/score} & 推薦停放地點熱力與評分 \\
+GET & \texttt{/api/stations}、\texttt{/api/leaderboard?kind=} & YouBike 換車率、榮譽榜 \\
+POST & \texttt{/api/search-logs} & 寫入搜尋事件（MongoDB） \\
+GET, POST & \texttt{/api/bikes}、\texttt{/api/reports} & 我的單車、檢舉 \\
+Admin & \texttt{/api/admin/users}、\texttt{reports}、\texttt{landmarks}、\texttt{schedules} & 停權、檢舉處理、基礎資料維護 \\
+Admin & \texttt{/api/admin/analytics/searches} & 搜尋事件分析 \\
+\bottomrule
+\end{tabular}
+\caption{主要的 API}
+\label{tab:api}
+\end{table}
+
+\subsection{NoSQL 資料庫}
+\label{subsec:nosql}
+
+我們把使用者的搜尋事件存在 MongoDB 的 \texttt{search_logs} collection。這類資料適合 NoSQL 的原因有三，分別是只會新增、不會修改，也不需要與租借一起做交易管理；不同搜尋需要的欄位不同（搜尋地標有 \texttt{landmark_id}，搜尋此區域有座標與半徑，關鍵字搜尋只有文字），以文件儲存可以各自只放需要的欄位，不用大量 \texttt{NULL} 或多張表；主要用途是分析而不是被使用者即時查詢。事件只存原始資料，\texttt{landmark_id} 指向 PostgreSQL，分析時才以 id 連結關聯式資料。
+
+\begin{lstlisting}[language={}, caption={MongoDB 中的搜尋事件（地標搜尋與搜尋此區域各一筆）}, label={lst:mongodoc}]
+{ user_id: "B15701299", type: "landmark", timestamp: ISODate("2026-12-09T07:12:00Z"),
+  landmark_id: 3, keyword: null, results_found: 4 }
+{ user_id: null, type: "area", timestamp: ISODate("2026-12-09T08:40:00Z"), results_found: 0,
+  search_location: { type: "Point", coordinates: [121.5389, 25.0189] }, radius_m: 340 }
+\end{lstlisting}
+
+\texttt{type} 有 \texttt{landmark}、\texttt{keyword}、\texttt{area} 三種。我們建立 \texttt{timestamp}、\texttt{(type, landmark_id)}、\texttt{(user_id, timestamp)}（稀疏）與 \texttt{search_location}（2dsphere）索引。寫入失敗時後端只記錄警告，不會讓使用者的搜尋失敗。
+
+\section{系統實作}
+
+\subsection{資料庫建置方式及資料來源}
+
+表 \ref{tab:data} 列出各表資料量與來源。\texttt{LANDMARK} 取自 OpenStreetMap 與臺大官方 WFS 的真實校內地標，\texttt{DEPARTMENT} 為臺大學士班系所，\texttt{YBIKE_STATION} 與 \texttt{YBIKE_HISTORY} 來自 TDX 的真實 YouBike 資料（2026 年 10 月 20 日一天、每站約 1,440 筆快照）；\texttt{RENTAL}、\texttt{RATING}、\texttt{REPORT} 等交易資料無真實來源，以 Python 產生器（固定亂數種子）依需求曲線隨機生成。產生器依真實時間軸生成最近 30 個平日，並確保同一台車的時段不重疊、同一時段與同一借車者不同時有兩筆使用中租借，狀態在各表間彼此一致。載入後再以 \texttt{db:postload} 為所有帳號設定示範密碼與大鎖密碼。MongoDB 的搜尋事件由 \texttt{db:seedsearch} 依租借紀錄生成：借車前 1 至 20 分鐘有一筆搜尋該地標，另加入無轉換的搜尋、關鍵字與搜尋此區域事件，共約 30,400 筆。
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.6cm} >{\raggedleft\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{6.0cm}@{}}
+\toprule
+資料表 / Collection & 筆數 & 來源 \\
+\midrule
+\texttt{USER}／\texttt{DEPARTMENT}／\texttt{BIKE}／\texttt{BIKE_FEATURE} & 1,004／78／500／986 & 系所為真實資料，其餘隨機生成 \\
+\texttt{LANDMARK}／\texttt{CLEARANCE_SCHEDULE} & 143／5 & OSM、臺大 WFS；排程依校方公告型態生成 \\
+\texttt{AVAILABLE_SLOT}／\texttt{RENTAL} & 5,000／10,000 & 隨機生成 \\
+\texttt{RATING}／\texttt{REPORT} & 約 16,800／50 & 隨機生成 \\
+\texttt{YBIKE_STATION}／\texttt{YBIKE_HISTORY} & 162／232,956 & TDX 真實資料 \\
+MongoDB \texttt{search_logs} & 約 30,400 & 依租借紀錄生成 \\
+\bottomrule
+\end{tabular}
+\caption{各資料表的資料量與來源}
+\label{tab:data}
+\end{table}
+
+\subsection{重要功能及對應的 SQL 指令}
+\label{subsec:sql}
+
+本節列出一般使用者與業務經營者最常用的功能所執行的 SQL，參數已代入範例值（實際為參數化查詢），過長的指令以 \texttt{...} 節錄，完整版放在 GitHub 的 \texttt{docs/feature_sql.md}。
+
+\textbf{1. 推薦停放地點}。車主選擇想被借走的時段（例如 15:00），系統統計平日該時段前後 30 分鐘的歷史借車，把校園切成 14 公尺格子，每格的次數擴散到 60 公尺內，再依附近 150 公尺內 YouBike 站此時段缺車的比例加成最多 50\%，分 4 級並挑出彼此至少相距 80 公尺的前三名。下列為第一步與擴散步驟，其餘步驟見效能一節。
+\begin{lstlisting}
+WITH src AS (  -- cells with weekday rentals around 15:00
+  SELECT floor((s.init_lng - 121.5325) * m_lng / 14)::int AS cx,
+         floor((s.init_lat - 25.0105) * 111000 / 14)::int AS cy, count(*) AS n
+  FROM rental r JOIN available_slot s USING (slot_id)
+  WHERE EXTRACT(isodow FROM r.start_at AT TIME ZONE 'Asia/Taipei') <= 5
+    AND local_minutes(r.start_at) >= (15 - 0.5) * 60 AND local_minutes(r.start_at) < (15 + 0.5) * 60
+  GROUP BY 1, 2),
+near AS (      -- spread each cell to neighbours within 60 m
+  SELECT src.cx + dx AS cx, src.cy + dy AS cy, sum(src.n) AS n
+  FROM src, generate_series(-5, 5) dx, generate_series(-5, 5) dy
+  WHERE sqrt(dx * dx + dy * dy) * 14 <= 60 GROUP BY 1, 2) ...
+\end{lstlisting}
+執行後回傳熱力格與前三名位置；15:00 時有 2,882 個格子達 1 級以上，前三名為小福樓、女九餐廳與捷運公館站(出口2)附近（平日每小時被借 1.7 至 2.0 次）。
+
+\textbf{2. 即時借車}。借車者按下立即借用，後端呼叫資料庫函式 \texttt{borrow_slot}，在同一個交易中先鎖定借車者與時段，再依序檢查並寫入。
+\begin{lstlisting}
+SELECT * FROM borrow_slot(7, 'B14B02036');
+-- inside: lock the borrower row, then the slot row
+SELECT 1 FROM app_user WHERE user_id = 'B14B02036' AND status = 'Active' FOR NO KEY UPDATE;
+SELECT * FROM available_slot WHERE slot_id = 7 FOR UPDATE;
+-- ... checks: own bike, slot Open and not expired, bike available, Mon-Fri 07:00-22:00,
+--     open_at reached, no active rental on the slot or for the borrower
+SELECT avg(rating.score) FROM rating JOIN rental USING (rental_id)
+WHERE rental.borrower_id = 'B14B02036' AND rating.rater_role = 'Owner';  -- must be >= 3.5
+INSERT INTO rental (borrower_id, slot_id, start_at, status) VALUES ('B14B02036', 7, app_now(), 'Ongoing');
+\end{lstlisting}
+成功時新增一筆 \texttt{Ongoing} 租借；已被借走回 \texttt{SLOT_IN_USE}（409），信用評分低於 3.5 回 \texttt{CREDIT_LOW}（403），借自己的車回 \texttt{OWN_BIKE}。
+
+\textbf{3. 借車後取得上一棒還車位置與照片}。取同一時段中、在這次借車之前最近一筆已還車的紀錄；若沒有（時段的第一位借車者），後端改回傳車主上架時的位置與照片。
+\begin{lstlisting}
+SELECT return_photo, return_lat, return_lng, actual_return_at FROM rental
+WHERE slot_id = 7 AND status = 'Returned' AND rental_id <> 10001 AND actual_return_at <= '2026-12-11 15:00+08'
+ORDER BY actual_return_at DESC, rental_id DESC LIMIT 1;
+\end{lstlisting}
+10,000 筆租借中有 5,793 筆有上一棒，其餘為各時段的第一位借車者。
+
+\textbf{4. 搜尋附近可借單車}。列出目前開放中、未過期、車輛可用、車主未停權且尚未被借走的時段（排除自己的車），距離在後端計算並由近到遠排序。
+\begin{lstlisting}
+SELECT to_jsonb(s) AS slot, to_jsonb(l) AS landmark, to_jsonb(o) AS owner, ...,
+  EXISTS (SELECT 1 FROM rental r WHERE r.slot_id = s.slot_id AND r.status IN ('Ongoing','Overdue')) AS in_use
+FROM available_slot s JOIN bike b USING (bike_id) JOIN landmark l USING (landmark_id)
+JOIN user_profile o ON o.user_id = b.owner_id
+WHERE s.status = 'Open' AND s.open_at <= app_now() AND app_now() < s.return_deadline
+  AND b.status = 'Available' AND o.status = 'Active' AND b.owner_id IS DISTINCT FROM 'B14B02036';
+\end{lstlisting}
+每次搜尋另外寫入 MongoDB（見第 \ref{subsec:analysis} 節）。2026 年 12 月 9 日 15:00 同時開放的時段有 78 筆。
+
+\textbf{5. 我的單車：每台被借次數與平均評分}。
+\begin{lstlisting}
+SELECT count(DISTINCT r.rental_id)::int AS borrow_count, round(avg(g.score), 1) AS avg_score
+FROM available_slot s JOIN rental r USING (slot_id)
+LEFT JOIN rating g ON g.rental_id = r.rental_id AND g.rater_role = 'Borrower'
+WHERE s.bike_id = 99;   -- run for each of the owner's bikes
+\end{lstlisting}
+範例使用者 \texttt{B15701299} 的兩台車分別被借 21 次（平均 3.3）與 12 次（平均 3.5）。
+
+\textbf{6. 建立開放時段}。在同一個交易中鎖住單車、確認地標、處理上一個時段，最後新增時段與照片。
+\begin{lstlisting}
+BEGIN;
+SELECT status FROM bike WHERE bike_id = 99 AND owner_id = 'B15701299' FOR NO KEY UPDATE;
+SELECT slot_id FROM available_slot WHERE bike_id = 99 AND status IN ('Open','Unreturned') FOR UPDATE;
+-- previous slot: closed only if expired and unused, otherwise SLOT_EXISTS (409)
+INSERT INTO available_slot (slot_id, bike_id, landmark_id, open_at, return_deadline, init_lat, init_lng,
+                            init_photo, allowed_radius, status)
+VALUES (nextval(...), 99, 1, app_now(), '2026-12-11 17:00+08', 25.0175, 121.5395, '/api/slots/../photo', 50, 'Open');
+INSERT INTO slot_photo (slot_id, contents) VALUES (5002, :photo);
+COMMIT;
+\end{lstlisting}
+開始時間、同日、不晚於 22:00 與至少 10 分鐘的檢查由資料庫以一段 \texttt{WITH timing AS MATERIALIZED (...)} 查詢完成；同一台車的第二個進行中時段會被部分唯一索引 \texttt{available_slot_one_active_per_bike} 擋下。
+
+\textbf{7. 評價}。
+\begin{lstlisting}
+INSERT INTO rating (rental_id, rater_role, score, comment, rated_at)
+VALUES (10001, 'Borrower', 5, 'ok', app_now()) ON CONFLICT DO NOTHING RETURNING *;
+\end{lstlisting}
+租借須為 \texttt{Returned} 才能評價；主鍵 \texttt{(Rental_id, Rater_Role)} 讓車主與借車者各評一次，重複評價回 409，分數超出 1 至 5 被 CHECK 拒絕。
+
+\textbf{8. 還車與距離驗證}。距離由後端以經緯度計算，超出 \texttt{Allowed_Radius} 即回 \texttt{OUT_OF_RANGE}（422）並回復交易；通過才寫入照片與還車資料。
+\begin{lstlisting}
+BEGIN;
+SELECT s.slot_id, s.init_lat, s.init_lng, s.allowed_radius FROM rental r JOIN available_slot s USING (slot_id)
+WHERE r.rental_id = 10001 AND r.borrower_id = 'B14B02036' FOR UPDATE OF s;
+-- distance(return point, init point) > allowed_radius  ->  ROLLBACK
+INSERT INTO rental_photo (rental_id, contents) VALUES (10001, :photo);
+UPDATE rental SET status = 'Returned', actual_return_at = app_now(), return_lat = 25.0175, return_lng = 121.5395,
+       return_photo = '/api/rentals/10001/photo' WHERE rental_id = 10001;
+UPDATE available_slot SET status = 'Closed' WHERE slot_id = 7 AND (status = 'Unreturned' OR return_deadline <= app_now());
+COMMIT;
+\end{lstlisting}
+已還車的 9,900 筆租借全部在容許半徑內，還車點與停放點平均相距 171 公尺。
+
+\textbf{9. 處理檢舉與停權（Admin）}。
+\begin{lstlisting}
+BEGIN;
+SELECT status, target_id FROM report WHERE report_id = 12 FOR UPDATE;      -- must be Pending
+UPDATE report SET status = 'Upheld', resolved_at = app_now() WHERE report_id = 12;
+UPDATE app_user SET status = 'Deleted' WHERE user_id = 'B13601373' AND role = 'User';  -- soft delete
+DELETE FROM app_session WHERE user_id = 'B13601373';                        -- force logout
+COMMIT;
+\end{lstlisting}
+50 筆檢舉中成立 13 筆、駁回 17 筆、待處理 20 筆；被停權者無法登入也不會出現在搜尋結果，但其歷史租借與評價完整保留。
+
+\subsection{資料分析功能}
+\label{subsec:analysis}
+
+以下分析由資料分析師直接對資料庫執行，前四項使用 PostgreSQL，後兩項涉及 MongoDB。數值取自 2026 年 12 月 10 日的資料；搜尋事件為近 30 天共 29,949 筆（地標 29,546、關鍵字 200、搜尋此區域 203）。
+
+\textbf{A1. 換車率}。以 \texttt{LAG} 求相鄰快照可借車數的變化量，再累計近 2 小時的變化量，除以經過時數即為每小時借還次數（YouBike 歷史只有一天，故以相同時刻重播）。
+\begin{lstlisting}
+WITH win AS (
+  SELECT sno, update_time, available_rent_bikes AS rent,
+         ABS(available_rent_bikes - LAG(available_rent_bikes) OVER (PARTITION BY sno ORDER BY update_time)) AS delta
+  FROM ybike_history WHERE update_time > :ref - INTERVAL '2 hours' AND update_time <= :ref)
+SELECT sno, SUM(delta) OVER (PARTITION BY sno ORDER BY update_time) / GREATEST(0.5, hours_elapsed) AS turnover_per_hour ...
+\end{lstlisting}
+162 站中換車率最高者為捷運公館站(3號出口)與臺灣科技大學後門（皆約每小時 80 次，含人工調度），可提供業務經營者判斷校園周邊的需求熱區。
+
+\textbf{A2. 系所貢獻榮譽榜}。以車主所屬系所累計其單車被借出的時數與次數。
+\begin{lstlisting}
+SELECT d.dept_name, count(*) AS times,
+       round(sum(extract(epoch FROM (r.actual_return_at - r.start_at))) / 3600, 1) AS hours
+FROM rental r JOIN available_slot s USING (slot_id) JOIN bike b USING (bike_id)
+JOIN app_user u ON u.user_id = b.owner_id JOIN department d USING (dept_id)
+WHERE r.status = 'Returned' AND u.role = 'User'
+GROUP BY d.dept_id, d.dept_name ORDER BY hours DESC, times DESC LIMIT 100;
+\end{lstlisting}
+前三名為地質科學系（185.2 小時、273 次）、政治學系（161.7 小時、240 次）與生技製藥學士學位學程（154.1 小時、233 次）。
+
+\textbf{A3. 借車搜尋紀錄與熱門地標（MongoDB）}。統計近 30 天各地標的搜尋次數與不重複使用者，並以地理索引找出「搜尋此區域卻沒有車」的位置。
+\begin{lstlisting}[language={}]
+db.search_logs.aggregate([{ $match: { timestamp: { $gte: since }, type: 'landmark' } },
+  { $group: { _id: '$landmark_id', searches: { $sum: 1 }, users: { $addToSet: '$user_id' } } },
+  { $project: { searches: 1, users: { $size: '$users' } } }, { $sort: { searches: -1 } }, { $limit: 10 }])
+db.search_logs.countDocuments({ timestamp: { $gte: since }, type: 'area', results_found: 0,
+  search_location: { $geoWithin: { $centerSphere: [[121.5395, 25.0175], 300 / 6378100] } } })
+\end{lstlisting}
+地標搜尋 29,546 筆中，學生活動中心 1,290 次（720 人）、捷運公館站(出口2) 1,219 次、小福樓 1,060 次最多；其中 4,046 筆（含關鍵字）沒有結果，學生活動中心占 161 次（該地標的 12.5\%）。區域搜尋 203 筆中有 30 筆沒有車，集中在工學院綜合大樓與電機二館周邊（各 12 次），顯示這些區域缺車，可鼓勵車主於該處開放。
+
+\textbf{A4. 搜了沒有借（MongoDB 加 PostgreSQL）}。先在 MongoDB 取出有登入且有結果的搜尋，再丟進 PostgreSQL 比對「搜尋後 60 分鐘內同一人是否借車」。
+\begin{lstlisting}
+SELECT v.i FROM unnest(:user_ids::text[], :times::timestamptz[]) WITH ORDINALITY AS v(user_id, at, i)
+WHERE EXISTS (SELECT 1 FROM rental r WHERE r.borrower_id = v.user_id
+              AND r.start_at >= v.at AND r.start_at < v.at + make_interval(mins => 60));
+\end{lstlisting}
+25,840 筆有登入且有結果的搜尋中，9,897 筆（約 38\%）在 1 小時內借了車；轉換率最低的是外語教學暨資源中心（29\%，34 次搜尋）、森林環境暨資源學系（31\%，112 次）與獸醫館（31\%，67 次），可能是該處單車條件不符或距離過遠。
+
+\textbf{A5. 熱門點分析}。比較「被搜尋」與「被借用」的熱點。
+\begin{lstlisting}
+SELECT l.landmark_name, count(*) FROM rental r JOIN available_slot s USING (slot_id)
+JOIN landmark l USING (landmark_id) GROUP BY 1 ORDER BY 2 DESC LIMIT 5;
+\end{lstlisting}
+10,000 筆租借中，學生活動中心 458 次、捷運公館站(出口2) 413 次、小福樓 352 次、四號館停車區 348 次、總圖書館 301 次，與搜尋熱門地標高度重疊，可作為推廣與設置共享停放區的依據。
+
+\textbf{A6. 使用者不良紀錄}。彙整逾期未還、成立的檢舉與借車者平均分低於門檻的使用者。
+\begin{lstlisting}
+WITH od AS (SELECT borrower_id AS uid, count(*) n FROM rental WHERE status = 'Overdue' GROUP BY 1),
+     rp AS (SELECT target_id AS uid, count(*) n FROM report WHERE status = 'Upheld' GROUP BY 1),
+     lw AS (SELECT r.borrower_id AS uid, round(avg(g.score), 2) a FROM rating g JOIN rental r USING (rental_id)
+            WHERE g.rater_role = 'Owner' GROUP BY 1 HAVING avg(g.score) < 3.5)
+SELECT u.user_id, COALESCE(od.n, 0) AS overdue, COALESCE(rp.n, 0) AS upheld_reports, lw.a AS borrower_avg
+FROM app_user u LEFT JOIN od ON od.uid = u.user_id LEFT JOIN rp ON rp.uid = u.user_id LEFT JOIN lw ON lw.uid = u.user_id
+WHERE od.n IS NOT NULL OR rp.n IS NOT NULL OR lw.a IS NOT NULL ORDER BY COALESCE(od.n,0) + COALESCE(rp.n,0) DESC, lw.a;
+\end{lstlisting}
+共有 111 位使用者有逾期或成立的檢舉；借車者平均分低於 3.5 者有 48 位（占已有評價借車者 1,000 位的 4.8\%），經營團隊可據此提前提醒或調整門檻。
+
+\subsection{SQL 指令效能優化與索引建立分析}
+\label{subsec:performance}
+
+除主鍵與 Unique 限制外，主要索引如表 \ref{tab:indexes}。
+
+\begin{table}[H]
+\centering\scriptsize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}p{6.2cm} >{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+索引 & 欄位 & 用途 \\
+\midrule
+\texttt{rental_slot} & \texttt{RENTAL(Slot_id)} & 由時段找租借（上一棒、單車統計、使用中判斷） \\
+\texttt{available_slot_bike} & \texttt{AVAILABLE_SLOT(Bike_id)} & 由單車找時段（我的單車統計） \\
+\texttt{rental_one_active_per_slot} & \texttt{RENTAL(Slot_id)} \texttt{WHERE Status IN ('Ongoing','Overdue')} & 部分唯一索引，限制一個時段同時一位借車者 \\
+\texttt{rental_one_active_per_borrower} & \texttt{RENTAL(Borrower_id)} \texttt{WHERE} 同上 & 部分唯一索引，限制一人同時一筆租借 \\
+\texttt{available_slot_one_active_per_bike} & \texttt{AVAILABLE_SLOT(Bike_id)} \texttt{WHERE Status IN ('Open','Unreturned')} & 部分唯一索引，限制一台車同時一個時段 \\
+\texttt{available_slot_active} & \texttt{AVAILABLE_SLOT(Return_Deadline)} \texttt{WHERE} 同上 & 逾期掃描 \\
+\texttt{rental_slot_return} & \texttt{RENTAL(Slot_id, Actual_Return_At DESC)} \texttt{WHERE Status = 'Returned'} & 上一棒 \\
+\texttt{ybike_history_time} & \texttt{YBIKE_HISTORY(Update_Time)} & 換車率的時間範圍 \\
+\texttt{bike_owner}、\texttt{rental_borrower_history} & \texttt{BIKE(Owner_id)}、\texttt{RENTAL(Borrower_id)} & 使用者的單車與租借紀錄 \\
+\bottomrule
+\end{tabular}
+\caption{主鍵與 Unique 限制以外的主要索引}
+\label{tab:indexes}
+\end{table}
+
+\textbf{測試方法}。實際資料量（1 萬筆租借）太小，索引的差異不明顯，因此我們在獨立的測試資料庫中把資料複製放大到約 44 萬筆開放時段與 89 萬筆租借（\texttt{YBIKE_HISTORY} 維持 23 萬筆），在交易中以 \texttt{DROP INDEX} 暫時移除索引後執行 \texttt{EXPLAIN ANALYZE}，每種情況執行五次取平均後 \texttt{ROLLBACK}。結果如表 \ref{tab:perf}。
+
+\begin{table}[H]
+\centering\scriptsize
+\begin{tabular}{@{}llr@{}}
+\toprule
+查詢 & 索引情況 & 平均執行時間（毫秒） \\
+\midrule
+Q1 上一棒 & 現況 & 0.31 \\
+~ & 移除 \texttt{rental_slot_return} & 0.18 \\
+~ & 再移除 \texttt{rental_slot}（改為全表掃描） & 115.35 \\
+Q2 我的單車統計 & 現況 & 18.70 \\
+~ & 移除 \texttt{available_slot_bike} & 65.27 \\
+~ & 移除 \texttt{rental_slot} & 119.73 \\
+~ & 兩者皆移除 & 172.55 \\
+Q3 YouBike 換車率 & 現況 & 173.70 \\
+~ & 移除 \texttt{ybike_history_time} & 282.14 \\
+Q4 推薦停放地點 & 1 萬筆租借／89 萬筆租借 & 約 1,000／4,017 \\
+\bottomrule
+\end{tabular}
+\caption{索引對查詢執行時間的影響（約 89 萬筆租借）}
+\label{tab:perf}
+\end{table}
+
+Q1 顯示 \texttt{rental_slot} 讓上一棒查詢從 115 毫秒降到 0.3 毫秒，快約 370 倍；值得注意的是，在 \texttt{rental_slot} 已存在時，部分索引 \texttt{rental_slot_return} 沒有額外效益（差異在誤差內），因為每個時段只有幾筆租借，單靠 \texttt{rental_slot} 就能快速取得，所以它在我們的資料型態下是冗餘的。Q2 是每張單車卡片都會執行的查詢，兩個索引合計讓它快約 9 倍。Q3 的索引使換車率快約 1.6 倍。
+
+Q4 是我們最重的查詢：實際資料量下約 1 秒，放大到 89 萬筆租借後約 4 秒。查詢計畫顯示時間主要花在兩處，一是以星期與時段（運算式）過濾 \texttt{YBIKE_HISTORY} 的平行循序掃描，約佔 0.4 秒，二是每個格子與附近 YouBike 站的 join，約 0.4 秒；因為過濾條件是運算式，一般的時間索引無法使用。由於熱力圖不需要即時，後端以時段（半小時）為鍵把結果快取 30 分鐘，所以使用者實際感受到的只有每個時段的第一次請求。
+
+\subsection{交易管理}
+
+後端使用 \texttt{pg} 連線池，每個請求取得自己的連線，交易以 \texttt{BEGIN} 與 \texttt{COMMIT}／\texttt{ROLLBACK} 包住，避免一位使用者回復時連帶撤回他人尚未提交的操作。需要交易的地方包括：借車（\texttt{borrow_slot} 函式本身即是一個交易，檢查與新增租借不可分割）、建立開放時段（鎖單車、處理上一個時段、新增時段與照片，任何一步失敗全部回復）、還車（驗證距離、儲存照片、更新租借與時段，不會出現已還車卻缺照片的資料）、處理檢舉（更新檢舉、停權使用者與清除登入狀態必須一起完成）與建立檢舉（檢舉與證據照片）。時段到期的處理 \texttt{sweep_slots()} 是單一敘述的 CTE，把逾期且有人使用的時段標為 \texttt{Unreturned}、租借標為 \texttt{Overdue}，並以 \texttt{FOR UPDATE SKIP LOCKED} 避開正被借還交易鎖住的時段，不與它們互相等待；它在每個 API 請求開始時執行，因此不需要額外的排程程式。
+
+\subsection{併行控制}
+\label{subsec:concurrency}
+
+本系統有兩個需要併行控制的情境：兩位借車者同時借同一個時段，以及同一位借車者同時借兩個不同的時段。兩者的共同點是「先檢查、再寫入」，而檢查到寫入之間資料被別人改變。我們的做法分兩層。第一層是列鎖：\texttt{borrow_slot} 先以 \texttt{FOR NO KEY UPDATE} 鎖住借車者的帳號列，再以 \texttt{FOR UPDATE} 鎖住時段列，且先鎖帳號再鎖時段，固定順序避免死結；第二個交易會停在鎖上等待，等第一個提交後才繼續，此時檢查到的已是新資料，所以會得到 \texttt{SLOT_IN_USE} 或 \texttt{ALREADY_BORROWING}。建立時段鎖單車列，還車與關閉時段鎖同一個時段列，使它們與借車互相排隊。第二層是資料庫約束作為最後防線：部分唯一索引 \texttt{rental_one_active_per_slot}、\texttt{rental_one_active_per_borrower} 與 \texttt{available_slot_one_active_per_bike}，即使有程式忘了加鎖，資料庫也會拒絕重複的使用中紀錄。
+
+我們寫了測試腳本，在複製的資料庫上以 10 條連線同時對同一個開放時段呼叫 \texttt{borrow_slot}，結果只有 1 位成功，其餘 9 位全部收到 \texttt{SLOT_IN_USE}，耗時 78 毫秒，該時段的使用中租借恰好 1 筆；另以兩條連線讓同一位借車者同時借兩個不同的時段，結果 1 筆成功、1 筆收到 \texttt{ALREADY_BORROWING}。展示時以兩個瀏覽器分頁、兩個帳號同時按下借用，也會得到相同的結果。
+
+\section{分工資訊}
+
+\section{專案心得}
+
+\end{document}
