@@ -97,5 +97,6 @@
 - 開放借用頁的「開始時間」縮為兩列；`Segmented` 新增 `small`。
 - 「我的單車」每台顯示被借次數與平均評價（`bikes.mjs` 的 `bikeView`、`MyBikesPage`）。
 
-## 2026-12-11（期末報告）
+## 2026-12-11（週末不營運與期末報告）
+- 營運日改為週一至週五：新增 migration `006_weekday_only.sql`（`borrow_slot` 加週末檢查、`available_slot` 加平日 CHECK），`slotTimes` 拒絕週末；開放借用頁在週末與「明天是週末」時顯示提示並停用送出；資料產生器在週末執行時不產生開放中與借用中的時段。
 - 新增期末報告初版 `docs/report/report.tex`（含編譯後的 PDF 與 ER 圖）；參考資料（助教範例、老師批改整理）放入 `ref/`。分工與心得待補。

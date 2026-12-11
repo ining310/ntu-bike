@@ -196,7 +196,7 @@ def generate_massive_data(now_time=None):
         now_time = datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None, second=0, microsecond=0)
     today_date = now_time.replace(hour=0, minute=0, second=0, microsecond=0)
     now_h = now_time.hour + now_time.minute / 60
-    live = 7 + 5 / 60 <= now_h < 22 - 5 / 60  # 07:05–21:55 才有開放中與借用中；其餘時間只有逾期未還
+    live = now_time.weekday() < 5 and 7 + 5 / 60 <= now_h < 22 - 5 / 60  # 平日 07:05–21:55 才有開放中與借用中；其餘時間只有逾期未還
     history_days = 30
     base_time = (today_date if now_h >= 22 else today_date - timedelta(days=1)) - timedelta(days=history_days - 1)
     print(f"現在 = {now_time:%Y-%m-%d %H:%M}（{'含開放中與借用中' if live else '營運時間外，只有逾期未還'}）")
@@ -361,7 +361,7 @@ def generate_massive_data(now_time=None):
     for bike_id in unreturned_slot_bikes:
         active_bikes_for_slots.add(bike_id)
         # 逾期未還時段：最近 5 天內任一天（今天需現在 ≥ 07:35 才放得下 30 分鐘的時段）
-        days_ago = random.randint(0 if now_m >= 7 * 60 + 35 else 1, 4)
+        days_ago = random.randint(0 if now_m >= 7 * 60 + 35 and now_time.weekday() < 5 else 1, 4)
         while days_ago and (today_date - timedelta(days=days_ago)).weekday() >= 5:  # 歷史只有平日
             days_ago = random.randint(1, 4)
         if days_ago == 0:
