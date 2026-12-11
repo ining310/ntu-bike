@@ -1,0 +1,604 @@
+% !TEX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{color}
+\usepackage{fullpage}
+\usepackage{listings}
+\usepackage{color}
+\usepackage{url}
+\usepackage{multirow}
+% 為了讓表格緊密
+\usepackage{float}
+\usepackage{adjustbox}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[normalem]{ulem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,matrix}
+
+% for Chinese
+\usepackage{fontspec} % 加這個就可以設定字體
+\usepackage[BoldFont, SlantFont]{xeCJK} % 讓中英文字體分開設置
+\setCJKmainfont{PMingLiU} % 設定中文為系統上的字型，而英文不去更動，使用原TeX字型
+% 之後再改回 新細明體（PMingLiU）(Noto Serif CJK TC)
+\renewcommand{\baselinestretch}{1.1}
+
+\parskip=3pt
+\parindent=24pt
+
+% 表格排版略為緊密，以控制在十二面以內
+\renewcommand{\arraystretch}{0.95}
+\setlength{\tabcolsep}{4pt}
+
+% 放寬浮動體的擺放限制，讓連續的資料字典表格能把版面填滿
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.92}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.75}
+\newtheorem{lemma}{Lemma}
+\newtheorem{ques}{Question}
+\newtheorem{prop}{Proposition}
+\newtheorem{defn}{Definition}
+\newtheorem{rmk}{Remark}
+\newtheorem{note}{Note}
+\newtheorem{eg}{Example}
+\newtheorem{aspt}{Assumption}
+
+% 讓識別字中的底線可以直接輸入，並避免識別字被斷行拆開
+\usepackage[strings]{underscore}
+\let\oldtexttt\texttt
+\renewcommand{\texttt}[1]{\mbox{\oldtexttt{#1}}}
+
+% 條列項目採緊密間距，同一項的所有行等量縮排（懸掛縮排）
+\setlist[itemize]{topsep=3pt,itemsep=2pt,parsep=0pt,leftmargin=2em}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt,parsep=0pt,leftmargin=2em}
+
+\definecolor{emphOrange}{RGB}{247, 80, 0}
+\definecolor{stringGray}{RGB}{109, 109, 109}
+\definecolor{commentGreen}{RGB}{0, 96, 0}
+\definecolor{mygreen}{rgb}{0,0.6,0}
+\definecolor{mygray}{rgb}{0.5,0.5,0.5}
+\definecolor{mymauve}{rgb}{0.58,0,0.82}
+
+\lstset{
+  belowcaptionskip=1\baselineskip,
+  breaklines=true,
+  frame=L,
+  language = SQL,
+  showstringspaces=false,
+  basicstyle = \ttfamily,
+  keywordstyle = \bfseries\color{blue},
+  emph = {symbol1, symbol2},
+  emphstyle = \color{red},
+  emph = {[2]symbol3, symbol4},
+  emphstyle = {[2]\color{emphOrange}},
+  commentstyle = \color{commentGreen},
+  stringstyle = \color{stringGray},
+}
+
+% 圖片放在 final_project/figures/ 底下
+\graphicspath{{figures/}}
+
+% "摘要", "表", "圖", "參考文獻"
+\renewcommand{\abstractname}{\bf 摘要}
+\renewcommand{\tablename}{表}
+\renewcommand{\figurename}{圖}
+\renewcommand{\refname}{\bf 參考文獻}
+
+% \fkarrow{來源欄位}{目標欄位}{繞線的水平位置}{向下繞出的距離}
+\newcommand{\fkarrow}[4]{%
+  \coordinate (tmpA) at ($(#1.south)+(0,-#4)$);
+  \coordinate (tmpB) at (tmpA -| #3,0);
+  \coordinate (tmpC) at ($(#2.south -| #3,0)+(0,-0.3)$);
+  \coordinate (tmpD) at ($(#2.south)+(0,-0.3)$);
+  \draw[-{Stealth[length=1.4mm]}, line width=0.3pt]
+    (#1.south) -- (tmpA) -- (tmpB) -- (tmpC) -- (tmpD) -- (#2.south);
+}
+
+\begin{document}
+
+\title{資料庫管理（115-1） \\[5pt] 期中專案計劃書 \\[5pt] \large 台大 P2P 單車互助平台}
+\author{第 21 組 \\[3pt]
+{\normalsize 高婧窈 B10A01244、黃昱祺 B11303006、黃亮諭 B11611044、蔡伊甯 B11901131}}
+\date{\the\year{} 年 \the\month{} 月 \the\day{} 日}
+\maketitle
+
+\section{系統分析}
+
+\subsection{系統介紹}
+\label{subsec:intro}
+
+YouBike 是臺灣公辦民營的公共自行車租賃系統，使用者以手機掃碼或悠遊卡感應即可在市內密布的租賃站之間取車與還車，是目前台大校本部周邊最主要的短程代步工具之一。然而 YouBike 的車輛調度仍以站點為單位：當大量使用者在同一時段集中往同一方向移動，熱門站點容易瞬間被借光，使用者往往要尋找多個站點才能借到車。與此同時，校本部內部深處有不少私人單車長時間停放在系館、宿舍車棚中閒置不用，例如車主當天沒課不需要進校園，或整天留在實驗室不需要跑班。本專案的服務範圍限於國立臺灣大學校本部（不含水源校區等其他校區），希望解決的正是這種校園內部供需錯置的問題。
+
+我們擬開發一款專為台大校本部打造的 P2P 單車互助平台，讓學生在自己的單車閒置時，把使用權暫時釋出給當下真正需要騎車的同學，概念上類似 Airbnb 讓房東在空閒時段出租房屋的共享經濟模式，只是本平台媒合的是單車的使用時段而非房屋，且全程不涉及金錢交易，而是以信用評分機制維持雙方的責任感：使用者透過提供閒置單車累積貢獻，系統再依累積的信用評分決定其借車資格，藉此在互不相識的學生之間建立足夠的信任基礎，讓校園內的閒置運力得以安全流通。
+
+本系統的核心活動是車主與借車者之間的即時接力租借，不需要事前預約，接近隨借隨還的使用方式。車主可以自由決定開放時段的長短：可以只開放確定不會用車的幾個小時（例如今天早上九點到下午五點），也可以在確定整天都不會用車時直接開放一整天（例如每週二、三、五沒有排課的日子），端看車主當天的安排，並非只能選擇部分時段。在開放時段內，單車可以先後被不同的借車者接力借用，但任一時刻只會有一位借車者正在使用該台單車：歸還後若仍在開放時段內，單車就會重新開放，讓下一位借車者解鎖借用，直到車主設定的歸還死線為止。本系統的交易單位是這整段開放時段，而非個別一次的租借。
+
+根據操作需求與掌控權限的不同，本系統的用戶分為一般使用者（User）與業務經營者（Admin）兩種身分。一般使用者主要是校內學生，在互助平台的彈性設計下，同一位使用者可以隨時在車主與借車者兩種角色之間切換：作為車主時，使用者可以註冊自己的單車，並在上課或不需用車時，透過 App 設定車輛的開放時段、上傳當下停放的實景照片（可能含部分周遭地標、招牌等環境特徵，便於後續尋車），並訂定最晚歸還期限，之後只需在期限過後透過系統查看最後一位借車者留下的照片與定位即可尋回單車，不必隨時緊盯系統；作為借車者時，系統會先檢視其過去累積的信用評分，確認符合資格後，才能在地圖上尋找附近可用的單車並即時解鎖借用，借車者必須在期限前把車騎回車主的容許範圍內還車並上傳還車照片，系統會以 GPS 核對還車位置，若超出容許範圍就會即時拒絕本次還車，並提示使用者移動到正確地點，直到驗證通過為止。業務經營者則是本平台的經營與維護團隊，除了依使用者對惡意破壞或違規停放等爭議提出的檢舉介入究責、對確認違規的使用者執行停權（帳號軟刪除）之外，也負責維護地標、淨空排程等系統運作所需的基礎資料，細節見第 \ref{subsubsec:admin} 節。
+
+\subsection{系統功能概述}
+
+本系統的功能可分為三類，分別是共用的單車互助與還車機制、User（一般使用者）的操作功能，以及 Admin（業務經營團隊）的管理功能。除了 YouBike 備援查詢這類無須登入即可使用的公開查詢功能外，使用者須先註冊帳號並登入才能使用其餘功能，帳號註冊、登入與密碼修改皆採業界常見做法實作，不在此贅述。以下依序說明三類功能的內容。
+
+\subsubsection{關於單車互助與還車的相關設定}
+\label{subsubsec:credit}
+
+\begin{itemize}
+\item \textbf{無償互助與雙向信用機制：} 本平台不涉及金錢交易，採用互助信用制。使用者透過提供閒置單車累積貢獻次數與時數，兩者皆依單車實際被接力借用的紀錄計算（而非開放時段本身的長度），系統結合學號進行實名認證，並記錄使用者目前所屬系所；系所會隨學籍異動（如轉系）而改變，學號本身不變，因此系所無法單純由學號推導，須由系統另外維護。系統並以累積信用評分設定借車門檻，信用評分低於門檻者將暫停借車資格，但仍可以車主身分釋出單車。信用評分分為車主評價與借車者評價兩種，確保雙向制衡。
+\item \textbf{精準還車與動態尋車驗證：} 車主釋出車輛時需上傳初始停放實景照與定位，並設定容許還車半徑（如 50 公尺內，確保單車不會被還到車主預期範圍以外的地方，方便車主事後尋回）。借車者歸還時，系統會計算其當下定位與初始停放點的距離，超出範圍即拒絕還車；同時強制要求上傳還車實景照片，作為下一棒借車者或車主最終尋車的依據。
+\item \textbf{隨借隨還與時限把關：} 系統不提供事前預約，採 YouBike 模式的即時借用，同一個開放時段內可由多位符合信用門檻的借車者依序接力使用；為避免借車者逾期未還、單車整夜滯留校園而遭拖吊或遺失的風險，系統限制為單日租借（營運時間 07:00 至 22:00）。車主需設定最晚歸還死線，資料庫層面會以約束保證同一開放時段在任一時刻最多只有一筆進行中的租借紀錄；開放時段一旦逾期即自動結束，該單車不再出現於借車者的搜尋結果中。此外，同一台單車在任一時刻最多只能有一個進行中的開放時段：若車主嘗試在既有進行中時段尚未結束前重複上架，系統會直接拒絕這次新增，並提示車主需先等待目前的開放時段結束才能重新上架。車主可以修改尚未被借用過的開放時段設定，但時段一旦開始被借用便不可再修改，以避免借車者依賴的尋車與還車條件被事後更動。開放時段若逾期仍未歸還，會標記為未歸還，對應的租借紀錄則標記為逾期。
+\end{itemize}
+
+\subsubsection{給 User（一般使用者）的功能}
+
+\begin{itemize}
+\item \textbf{身分彈性切換：} 使用者可依需求隨時切換車主（提供者）與借車者（需求者）身分，不需要分開註冊帳號。
+\item \textbf{搜尋與即時借車（借車者視角）：} 借車者可依據當前定位與地標，查詢附近可借用的單車。確認能在死線前歸還後，按下立即借用即可取得解鎖密碼，並透過系統顯示的上一棒使用者留下的還車照片進行尋車。
+\item \textbf{資產管理與釋出閒置時段（車主視角）：} 車主首次使用需註冊車輛特徵與大鎖密碼，密碼可隨時更改且更改後立即生效（密碼內容隱藏至即時借用成功才顯示）。日常停車後，車主只需透過系統建立一個開放時段，選定鄰近地標、上傳當下照片、設定歸還死線與容許半徑，即可交由系統自動媒合。事後可透過系統檢視借車紀錄並選擇是否給予借車者評分／評價。
+\item \textbf{停放區淨空提醒：} 若車主開放時段所在地標近期有校方公告之拖吊清空排程，系統會主動提醒車主避開或提前收車，降低愛車被移置的風險。
+\item \textbf{違規檢舉：} 不論是車主或借車者，使用者皆可對租借過程中遇到的違規行為（如亂停遭拖吊、惡意破壞、密碼外流），或對使用者其他不當行為（如長期惡意給予不實評價）提出檢舉，並可於系統中追蹤檢舉的處理進度；檢舉的對象未必與特定一筆租借有關。
+\item \textbf{YouBike 備援查詢：} 系統整合校園 YouBike 站點資訊，作為通用的輔助查詢功能：不論附近是否有私人單車可借，甚至未註冊帳號的訪客，都能隨時查詢鄰近 YouBike 站點的換車率，知道去哪個站牌等待比較快速。
+\item \textbf{個人與系所榮譽榜查詢：} 使用者可查詢自身的貢獻次數／時數、雙向評價星等，並瀏覽全校系所熱心分享排行榜，藉由榮譽機制激勵單車供給。
+\end{itemize}
+
+\subsubsection{給 Admin（業務經營團隊）的功能}
+\label{subsubsec:admin}
+
+\begin{itemize}
+\item \textbf{用戶與信用管理：} 業務經營團隊可檢視所有使用者的租借與評價紀錄，並依使用者提出之檢舉的處理結果，對確認違規的使用者執行帳號軟刪除（Soft Delete，即停權）。
+\item \textbf{基礎資料維護：} 地標（\texttt{LANDMARK}）與淨空排程（\texttt{CLEARANCE_SCHEDULE}）等系統運作所需的基礎資料，由業務經營團隊依校方公告的實際情形新增、修改或下架，確保 User 看到的地標選項與淨空提醒均為最新狀態。
+\item \textbf{全域數據分析：} 透過管理後台，系統可串接關聯式資料庫撈取歷史紀錄，分析全校各地標的單車供需熱點、各系所的活躍度以及 YouBike 換車率，以利後續推廣或調整系統媒合限制。此部分為純分析功能，不需要有操作介面。
+\end{itemize}
+
+\section{系統設計}
+
+\subsection{ER Diagram}
+\label{subsec:er}
+
+本系統的 ER Diagram 如圖 \ref{fig:er} 所示，共有 11 個實體，分別是系所 \texttt{DEPARTMENT}、使用者 \texttt{USER}、單車 \texttt{BIKE}、校園地標 \texttt{LANDMARK}、單車停放區淨空排程 \texttt{CLEARANCE_SCHEDULE}、單車開放時段 \texttt{AVAILABLE_SLOT}、單車租借紀錄 \texttt{RENTAL}、租借雙向評價 \texttt{RATING}、違規檢舉 \texttt{REPORT}、YouBike 站點 \texttt{YBIKE_STATION}、YouBike 站點歷史快照 \texttt{YBIKE_HISTORY}；各實體完整的屬性列於 \ref{subsec:dd} 節的資料字典，此處僅說明需要特別交代的設計決定。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ER_diagram-final.png}
+\caption{本系統的 ER Diagram}
+\label{fig:er}
+\end{figure}
+
+本系統共有 12 個關係，分別是使用者 \texttt{AFFILIATED_WITH} 系所（\texttt{USER}---\texttt{DEPARTMENT}）、車主 \texttt{OWNS} 單車（\texttt{USER}---\texttt{BIKE}）、單車 \texttt{OPENS} 開放時段（\texttt{BIKE}---\texttt{AVAILABLE_SLOT}）、開放時段 \texttt{HAS_LOCATION} 校園地標（\texttt{AVAILABLE_SLOT}---\texttt{LANDMARK}）、單車停放區淨空排程 \texttt{SCHEDULED_AT} 校園地標（\texttt{CLEARANCE_SCHEDULE}---\texttt{LANDMARK}）、借車者 \texttt{BORROWS} 單車租借紀錄（\texttt{USER}---\texttt{RENTAL}）、單車租借紀錄 \texttt{FULFILLS} 開放時段（\texttt{RENTAL}---\texttt{AVAILABLE_SLOT}）、單車租借紀錄 \texttt{HAS_RATING} 租借雙向評價（\texttt{RENTAL}---\texttt{RATING}，識別關係）、檢舉者 \texttt{FILES} 違規檢舉（\texttt{USER}---\texttt{REPORT}）、違規檢舉 \texttt{AGAINST} 被檢舉者（\texttt{REPORT}---\texttt{USER}）、違規檢舉 \texttt{CONCERNS} 單車租借紀錄（\texttt{REPORT}---\texttt{RENTAL}）、YouBike 站點 \texttt{GENERATES} YouBike 站點歷史快照（\texttt{YBIKE_STATION}---\texttt{YBIKE_HISTORY}，識別關係）。各關係的基數與參與限制標示於圖中。
+
+\texttt{CLEARANCE_SCHEDULE} 記錄校方公告的停放區淨空／拖吊排程；台大目前實際採行的是浮動式分區淨空制度，由校方公告指定停放地點淨空時間（如本學期已公告的明達館、機械系館旁、植標館旁），執行範圍是特定系館／地標周邊，而非沿用台大既有的 A--G 固定分區代碼，因此本系統以地標作為淨空排程的地點參考，不另外建立分區實體。
+
+\texttt{REPORT} 需要 \texttt{FILES} 與 \texttt{AGAINST} 兩個獨立關係，是因為同一個 \texttt{USER} 在檢舉事件中可能扮演檢舉者或被檢舉者其中一種角色；\texttt{CONCERNS} 連結 \texttt{RENTAL} 與 \texttt{REPORT} 但兩邊皆為部分參與，因為並非每筆租借都曾被檢舉，檢舉的對象也未必與特定一筆租借有關。
+
+\subsection{Relational Database Schema Diagram}
+\label{subsec:schema}
+
+圖 \ref{fig:schema} 是圖 \ref{fig:er} 轉換後的 relational schema，共 12 個關聯，轉換方式如下：
+11 個實體各自對應一個關聯，多值屬性 \texttt{Feature} 則另外拆成 \texttt{BIKE_FEATURE(Bike_id, Feature)}。
+本系統的關係皆為一對多，因此一律在「多」的一方加上外鍵，例如 \texttt{OWNS} 成為 \texttt{BIKE.Owner_id}、
+\texttt{AFFILIATED_WITH} 成為 \texttt{USER.Dept_id}；其中 \texttt{FILES} 與 \texttt{AGAINST} 分別成為
+\texttt{REPORT} 的 \texttt{Reporter_id} 與 \texttt{Target_id}，兩者皆參考 \texttt{USER}，而部分參與的
+\texttt{CONCERNS} 成為允許 NULL 的 \texttt{REPORT.Rental_id}。兩個識別關係所連接的弱實體，以 owner 的主鍵加上
+部分鍵作為複合主鍵，即 \texttt{RATING(Rental_id, Rater_Role)} 與 \texttt{YBIKE_HISTORY(Sno, Update_Time)}。
+圖中以虛線標示的衍生屬性（如 \texttt{Avg_Owner_Score}、\texttt{Contribution_Hours}、\texttt{Turnover_Rate}）
+不轉為欄位，而是於查詢時由 \texttt{RATING}、\texttt{RENTAL} 與 \texttt{YBIKE_HISTORY} 即時聚合計算。
+各欄位的意義、資料型別與限制詳見 \ref{subsec:dd} 節的資料字典。
+
+\begin{figure}[H]
+\centering
+\resizebox{\columnwidth}{!}{
+\begin{tikzpicture}[
+  cell/.style={draw, fill=gray!12, minimum height=5.2mm, inner sep=2.6pt,
+    font=\ttfamily\scriptsize, anchor=center},
+  rlabel/.style={font=\bfseries\ttfamily\scriptsize},
+  every matrix/.style={matrix of nodes, nodes=cell, column sep=-\pgflinewidth,
+    row sep=0pt, anchor=north west, ampersand replacement=\&},
+]
+
+\matrix (department) at (0,0) { \uline{Dept\_id} \& Dept\_Name \\ };
+\node[rlabel, anchor=south west] at (department.north west) {DEPARTMENT};
+
+\matrix (user) at (0,-1.55)
+  { \uline{User\_id} \& User\_Name \& Password\_Hash \& Role \& Dept\_id \& Status \\ };
+\node[rlabel, anchor=south west] at (user.north west) {USER};
+
+\matrix (bike) at (0,-3.10)
+  { \uline{Bike\_id} \& Owner\_id \& Lock\_Password\_Hash \& Lock\_Password\_Updated\_At \& Status \\ };
+\node[rlabel, anchor=south west] at (bike.north west) {BIKE};
+
+\matrix (bikefeature) at (0,-4.65) { \uline{Bike\_id} \& \uline{Feature} \\ };
+\node[rlabel, anchor=south west] at (bikefeature.north west) {BIKE\_FEATURE};
+
+\matrix (landmark) at (0,-6.20)
+  { \uline{Landmark\_id} \& Landmark\_Name \& Center\_Lat \& Center\_Lng \& Status \\ };
+\node[rlabel, anchor=south west] at (landmark.north west) {LANDMARK};
+
+\matrix (clearance) at (0,-7.75)
+  { \uline{Schedule\_id} \& Landmark\_id \& Scheduled\_Date \& Start\_Time \& End\_Time \& Status \\ };
+\node[rlabel, anchor=south west] at (clearance.north west) {CLEARANCE\_SCHEDULE};
+
+\matrix (slot) at (0,-9.30)
+  { \uline{Slot\_id} \& Bike\_id \& Landmark\_id \& Open\_At \& Return\_Deadline \& Init\_Lat \&
+    Init\_Lng \& Init\_Photo \& Allowed\_Radius \& Status \\ };
+\node[rlabel, anchor=south west] at (slot.north west) {AVAILABLE\_SLOT};
+
+\matrix (rental) at (0,-10.85)
+  { \uline{Rental\_id} \& Borrower\_id \& Slot\_id \& Start\_At \& Actual\_Return\_At \& Return\_Lat \&
+    Return\_Lng \& Return\_Photo \& Status \\ };
+\node[rlabel, anchor=south west] at (rental.north west) {RENTAL};
+
+\matrix (rating) at (0,-12.40)
+  { \uline{Rental\_id} \& \uline{Rater\_Role} \& Score \& Comment \& Rated\_At \\ };
+\node[rlabel, anchor=south west] at (rating.north west) {RATING};
+
+\matrix (report) at (0,-13.95)
+  { \uline{Report\_id} \& Reporter\_id \& Target\_id \& Rental\_id \& Report\_Type \& Evidence\_Photo \& Status \&
+    Created\_At \& Resolved\_At \\ };
+\node[rlabel, anchor=south west] at (report.north west) {REPORT};
+
+\matrix (station) at (0,-15.50)
+  { \uline{Sno} \& Sna \& Capacity \& Latitude \& Longitude \\ };
+\node[rlabel, anchor=south west] at (station.north west) {YBIKE\_STATION};
+
+\matrix (history) at (0,-17.05)
+  { \uline{Sno} \& \uline{Update\_Time} \& Available\_Rent\_Bikes \& Available\_Return\_Bikes \\ };
+\node[rlabel, anchor=south west] at (history.north west) {YBIKE\_HISTORY};
+
+% 每條箭頭都在「來源資料表下方、下一個表名之上」的走線帶中橫移，避免壓到表名或方框
+\fkarrow{user-1-5}{department-1-1}{-0.4}{0.15}
+\fkarrow{bike-1-2}{user-1-1}{-0.8}{0.15}
+\fkarrow{bikefeature-1-1}{bike-1-1}{-0.4}{0.15}
+\fkarrow{clearance-1-2}{landmark-1-1}{-0.4}{0.15}
+\fkarrow{slot-1-2}{bike-1-1}{-1.6}{0.15}
+\fkarrow{slot-1-3}{landmark-1-1}{-1.2}{0.30}
+\fkarrow{rental-1-2}{user-1-1}{-2.4}{0.15}
+\fkarrow{rental-1-3}{slot-1-1}{-0.4}{0.30}
+\fkarrow{rating-1-1}{rental-1-1}{-0.4}{0.15}
+\fkarrow{report-1-2}{user-1-1}{-2.8}{0.15}
+\fkarrow{report-1-3}{user-1-1}{-3.2}{0.30}
+\fkarrow{report-1-4}{rental-1-1}{-2.0}{0.45}
+\fkarrow{history-1-1}{station-1-1}{-0.4}{0.15}
+
+\end{tikzpicture}}
+\caption{本系統的 Relational Database Schema Diagram}
+\label{fig:schema}
+\end{figure}
+
+\subsection{Data Dictionary}
+\label{subsec:dd}
+
+本系統的資料表共有圖 \ref{fig:schema} 所示的 12 個，各資料表的欄位相關資訊依序呈現在表 \ref{tab:user}（\texttt{USER}）、表 \ref{tab:department}（\texttt{DEPARTMENT}）、表 \ref{tab:bike}（\texttt{BIKE}）、表 \ref{tab:bikefeature}（\texttt{BIKE_FEATURE}）、表 \ref{tab:landmark}（\texttt{LANDMARK}）、表 \ref{tab:clearance}（\texttt{CLEARANCE_SCHEDULE}）、表 \ref{tab:slot}（\texttt{AVAILABLE_SLOT}）、表 \ref{tab:rental}（\texttt{RENTAL}）、表 \ref{tab:rating}（\texttt{RATING}）、表 \ref{tab:report}（\texttt{REPORT}）、表 \ref{tab:station}（\texttt{YBIKE_STATION}）與表 \ref{tab:history}（\texttt{YBIKE_HISTORY}）。每一條外來鍵的 On Delete 與 On Update 行為都依循同一套判準決定，而不是逐表隨意指定：凡是指向主檔（master file，如 \texttt{USER}、\texttt{BIKE}、\texttt{LANDMARK}、\texttt{AVAILABLE_SLOT}、\texttt{YBIKE_STATION}）或交易檔（transaction file，如 \texttt{RENTAL}）的外來鍵，一律設為 Restrict，確保刪除一筆主檔資料時不會沿著關聯鏈牽連刪除其他使用者的交易紀錄；唯一的例外是弱實體或多值屬性對應表格對其 owner 的從屬關係（\texttt{RATING}、\texttt{YBIKE_HISTORY} 這兩個弱實體，以及 \texttt{BIKE_FEATURE} 這個由 \texttt{BIKE} 多值屬性轉換而來的表格，各自對其 owner 的外來鍵），設為 Cascade，因為這些資料本質上是 owner 的附屬屬性，脫離 owner 就不具獨立意義。On Update 則全部設為 Restrict，因為所有主鍵皆為穩定的代理鍵或不會變動的自然鍵。各表的實際設定列於下方每張表格的下半部。
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{User_id} & 學號 & varchar(20) & PK & Not Null & ~ \\
+\texttt{User_Name} & 姓名或暱稱 & varchar(50) & ~ & Not Null & ~ \\
+\texttt{Password_Hash} & 密碼雜湊值 & varchar(255) & ~ & Not Null & ~ \\
+\texttt{Role} & 身分權限 & varchar(10) & ~ & Not Null & \{User, Admin\} \\
+\texttt{Dept_id} & 系所代碼 & varchar(10) & FK: \texttt{DEPARTMENT(Dept_id)} & Not Null & ~ \\
+\texttt{Status} & 帳號狀態 & varchar(10) & ~ & Not Null & \{Active, Deleted\} \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Dept_id}: \texttt{DEPARTMENT(Dept_id)}} & Restrict & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{USER} 的欄位資訊}
+\label{tab:user}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Dept_id} & 系所代碼 & varchar(10) & PK & Not Null & ~ \\
+\texttt{Dept_Name} & 系所名稱 & varchar(50) & ~ & Not Null, Unique & ~ \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{DEPARTMENT} 的欄位資訊}
+\label{tab:department}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Bike_id} & 車輛代號 & bigint & PK & Not Null & ~ \\
+\texttt{Owner_id} & 車主代號 & varchar(20) & FK: \texttt{USER(User_id)} & Not Null & ~ \\
+\texttt{Lock_Password_Hash} & 大鎖密碼雜湊值 & varchar(255) & ~ & Not Null & ~ \\
+\oldtexttt{Lock_Password_Updated_At} & 大鎖密碼最後更新時間 & datetime & ~ & Not Null & ~ \\
+\texttt{Status} & 車輛狀態 & varchar(20) & ~ & Not Null & \{Available, Maintenance, Removed\} \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Owner_id}: \texttt{USER(User_id)}} & Restrict & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{BIKE} 的欄位資訊}
+\label{tab:bike}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Bike_id} & 車輛代號 & bigint & PK, FK: \texttt{BIKE(Bike_id)} & Not Null & ~ \\
+\texttt{Feature} & 車輛特徵 & varchar(50) & PK & Not Null & ~ \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Bike_id}: \texttt{BIKE(Bike_id)}} & Cascade & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{BIKE_FEATURE} 的欄位資訊}
+\label{tab:bikefeature}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Landmark_id} & 地標代號 & bigint & PK & Not Null & ~ \\
+\texttt{Landmark_Name} & 地標名稱 & varchar(50) & ~ & Not Null, Unique & ~ \\
+\texttt{Center_Lat} & 中心緯度 & decimal(10,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Center_Lng} & 中心經度 & decimal(11,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Status} & 地標狀態 & varchar(10) & ~ & Not Null & \{Active, Deleted\} \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{LANDMARK} 的欄位資訊}
+\label{tab:landmark}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Schedule_id} & 排程代號 & bigint & PK & Not Null & ~ \\
+\texttt{Landmark_id} & 地標代號 & bigint & FK: \texttt{LANDMARK(Landmark_id)} & Not Null & ~ \\
+\texttt{Scheduled_Date} & 預定執行日期 & date & ~ & Not Null & ~ \\
+\texttt{Start_Time} & 開始時間 & time & ~ & Not Null & ~ \\
+\texttt{End_Time} & 結束時間 & time & ~ & Not Null, \texttt{Start_Time} $<$ \texttt{End_Time} & ~ \\
+\texttt{Status} & 排程狀態 & varchar(10) & ~ & Not Null & \{Planned, Completed, Cancelled\} \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Landmark_id}: \texttt{LANDMARK(Landmark_id)}} & Restrict & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{CLEARANCE_SCHEDULE} 的欄位資訊}
+\label{tab:clearance}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Slot_id} & 開放時段代號 & bigint & PK & Not Null & ~ \\
+\texttt{Bike_id} & 車輛代號 & bigint & FK: \texttt{BIKE(Bike_id)} & Not Null & ~ \\
+\texttt{Landmark_id} & 地標代號 & bigint & FK: \texttt{LANDMARK(Landmark_id)} & Not Null & ~ \\
+\texttt{Open_At} & 開放起始時間 & datetime & ~ & Not Null，時刻落在 07:00--22:00 & ~ \\
+\texttt{Return_Deadline} & 最晚歸還死線 & datetime & ~ & Not Null，晚於 \texttt{Open_At} 且同日 & ~ \\
+\texttt{Init_Lat} & 車主停放緯度 & decimal(10,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Init_Lng} & 車主停放經度 & decimal(11,8) & ~ & Not Null & 台大校園範圍 \\
+\texttt{Init_Photo} & 車主停放實景照 & varchar(255) & ~ & Not Null & ~ \\
+\texttt{Allowed_Radius} & 容許還車半徑（公尺） & int & ~ & Not Null & 10--500 \\
+\texttt{Status} & 時段狀態 & varchar(10) & ~ & Not Null & \{Open, Closed, Cancelled, Unreturned\} \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Bike_id}: \texttt{BIKE(Bike_id)}} & Restrict & Restrict \\
+\multicolumn{2}{l}{\texttt{Landmark_id}: \texttt{LANDMARK(Landmark_id)}} & Restrict & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{AVAILABLE_SLOT} 的欄位資訊}
+\label{tab:slot}
+\end{table}
+
+\texttt{AVAILABLE_SLOT} 另有一條無法以單一欄位表達的業務規則，須以 table-level constraint 實作：\oldtexttt{UNIQUE (Bike\_id) WHERE Status IN ('Open', 'Unreturned')}，亦即同一台車在任一時刻最多只能有一個進行中的開放時段，避免車主重複上架同一台車。
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Rental_id} & 租借紀錄代號 & bigint & PK & Not Null & ~ \\
+\texttt{Borrower_id} & 借車者代號 & varchar(20) & FK: \texttt{USER(User_id)} & Not Null & ~ \\
+\texttt{Slot_id} & 開放時段代號 & bigint & FK: \texttt{AVAILABLE_SLOT(Slot_id)} & Not Null & ~ \\
+\texttt{Start_At} & 實際借車時間 & datetime & ~ & Not Null & ~ \\
+\texttt{Actual_Return_At} & 實際還車時間 & datetime & ~ & 若非 NULL 則須晚於 \texttt{Start_At} & ~ \\
+\texttt{Return_Lat} & 實際還車緯度 & decimal(10,8) & ~ & \texttt{Status}='Returned' 時不得為 NULL & ~ \\
+\texttt{Return_Lng} & 實際還車經度 & decimal(11,8) & ~ & \texttt{Status}='Returned' 時不得為 NULL & ~ \\
+\texttt{Return_Photo} & 還車實景照 & varchar(255) & ~ & \texttt{Status}='Returned' 時不得為 NULL & ~ \\
+\texttt{Status} & 租借狀態 & varchar(10) & ~ & Not Null & \{Ongoing, Returned, Overdue\} \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Borrower_id}: \texttt{USER(User_id)}} & Restrict & Restrict \\
+\multicolumn{2}{l}{\texttt{Slot_id}: \texttt{AVAILABLE_SLOT(Slot_id)}} & Restrict & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{RENTAL} 的欄位資訊}
+\label{tab:rental}
+\end{table}
+
+\texttt{RENTAL} 同樣有一條關鍵的 table-level constraint：\oldtexttt{UNIQUE (Slot\_id) WHERE Status IN ('Ongoing', 'Overdue')}。它確保同一個開放時段在任一時刻最多只有一位使用中的借車者，正是落實第 \ref{subsubsec:credit} 節所述接力借用機制的核心約束。
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Rental_id} & 租借紀錄代號 & bigint & PK, FK: \texttt{RENTAL(Rental_id)} & Not Null & ~ \\
+\texttt{Rater_Role} & 評價者角色 & varchar(10) & PK & Not Null & \{Owner, Borrower\} \\
+\texttt{Score} & 評分 & int & ~ & Not Null & \{1, 2, 3, 4, 5\} \\
+\texttt{Comment} & 評語 & varchar(255) & ~ & ~ & ~ \\
+\texttt{Rated_At} & 評價時間 & datetime & ~ & Not Null & ~ \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Rental_id}: \texttt{RENTAL(Rental_id)}} & Cascade & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{RATING} 的欄位資訊}
+\label{tab:rating}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Report_id} & 檢舉代號 & bigint & PK & Not Null & ~ \\
+\texttt{Reporter_id} & 檢舉者代號 & varchar(20) & FK: \texttt{USER(User_id)} & Not Null & ~ \\
+\texttt{Target_id} & 被檢舉者代號 & varchar(20) & FK: \texttt{USER(User_id)} & Not Null & ~ \\
+\texttt{Rental_id} & 相關租借紀錄代號 & bigint & FK: \texttt{RENTAL(Rental_id)} & ~ & ~ \\
+\texttt{Report_Type} & 檢舉類型 & varchar(20) & ~ & Not Null & \{Abandoned, Vandalism, Password\_Leak, Other\} \\
+\texttt{Evidence_Photo} & 佐證照片 & varchar(255) & ~ & ~ & ~ \\
+\texttt{Status} & 處理狀態 & varchar(10) & ~ & Not Null & \{Pending, Upheld, Rejected\} \\
+\texttt{Created_At} & 建立時間 & datetime & ~ & Not Null & ~ \\
+\texttt{Resolved_At} & 結案時間 & datetime & ~ & \texttt{Status} 非 'Pending' 時不得為 NULL & ~ \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Reporter_id}: \texttt{USER(User_id)}} & Restrict & Restrict \\
+\multicolumn{2}{l}{\texttt{Target_id}: \texttt{USER(User_id)}} & Restrict & Restrict \\
+\multicolumn{2}{l}{\texttt{Rental_id}: \texttt{RENTAL(Rental_id)}} & Restrict & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{REPORT} 的欄位資訊}
+\label{tab:report}
+\end{table}
+
+\texttt{Rental_id} 允許為 NULL，因為檢舉的對象未必與特定一筆租借有關（例如檢舉某使用者長期惡意亂評分）；當 \texttt{Status} 經業務經營團隊處理後更新為 \texttt{Upheld}（檢舉成立）時，系統會對 \texttt{Target_id} 所指向的 \texttt{USER} 執行軟刪除（\texttt{Status} 更新為 \texttt{Deleted}），落實第 \ref{subsec:intro} 節所述的停權處分。
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Sno} & 站點代號 & varchar(20) & PK & Not Null & ~ \\
+\texttt{Sna} & 場站名稱 & varchar(100) & ~ & Not Null, Unique & ~ \\
+\texttt{Capacity} & 總停車格數 & int & ~ & Not Null & $\geq 0$ \\
+\texttt{Latitude} & 站點緯度 & decimal(10,8) & ~ & Not Null & ~ \\
+\texttt{Longitude} & 站點經度 & decimal(11,8) & ~ & Not Null & ~ \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{YBIKE_STATION} 的欄位資訊}
+\label{tab:station}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column Name & Meaning & Data Type & Key & Constraint & Domain \\
+\midrule
+\texttt{Sno} & 站點代號 & varchar(20) & PK, FK: \texttt{YBIKE_STATION(Sno)} & Not Null & ~ \\
+\texttt{Update_Time} & 快照時間點 & datetime & PK & Not Null & ~ \\
+\oldtexttt{Available_Rent_Bikes} & 該時間點可借車輛數 & int & ~ & Not Null，與空位數之和不超過 \texttt{Capacity} & $\geq 0$ \\
+\oldtexttt{Available_Return_Bikes} & 該時間點空位數量 & int & ~ & Not Null & $\geq 0$ \\
+\midrule
+Referential triggers & ~ & On Delete & On Update & ~ \\
+\midrule
+\multicolumn{2}{l}{\texttt{Sno}: \texttt{YBIKE_STATION(Sno)}} & Cascade & Restrict \\
+\bottomrule
+\end{tabularx}
+\caption{資料表 \texttt{YBIKE_HISTORY} 的欄位資訊}
+\label{tab:history}
+\end{table}
+
+關於 \texttt{YBIKE_HISTORY} 的用途與資料來源需要特別說明。這張表並不是用來給使用者看即時剩餘車輛數的，那項資訊 YouBike 官方 App 已經提供；本表保留的是過去一到兩週、細粒度（理想上每分鐘一筆）的歷史快照，作為計算換車率的原始資料，例如以相鄰兩筆快照之間 \texttt{Available_Rent_Bikes} 的變化量，估計單位時間內該站的借出與歸還次數。使用者與業務經營團隊看到的換車率，都是從這張表即時聚合算出的衍生結果，不另外物化儲存。
+
+\texttt{YBIKE_HISTORY} 擬採用交通部 TDX 運輸資料流通服務平臺\footnote{\url{https://tdx.transportdata.tw/data-service/historical}} 的歷史資料 API（Availability 與 Station 兩個端點）取得台大周邊數十個 YouBike 2.0 站點的真實資料，持續以分鐘級細粒度記錄，可穩定超過規格要求的上萬筆資料量。\texttt{RENTAL}、\texttt{RATING}、\texttt{REPORT} 等交易資料無真實來源可取得，將依試營運規模自行生成接近真實的合理資料。
+
+\subsection{正規化分析}
+\label{subsec:norm}
+
+本節先以課程所介紹的 informal design guidelines 說明我們在正規化上做了哪些取捨，再以候選鍵與功能相依性為基礎，逐一驗證各關聯符合到哪一種正規形式。
+
+\subsubsection{設計取捨：四條 informal design guidelines}
+
+\begin{itemize}
+\item \textbf{語意清楚：} 12 張表明確分成主檔（\texttt{USER}、\texttt{DEPARTMENT}、\texttt{BIKE}、\texttt{BIKE_FEATURE}、\texttt{LANDMARK}、\texttt{YBIKE_STATION}）與交易檔（\texttt{AVAILABLE_SLOT}、\texttt{RENTAL}、\texttt{RATING}、\texttt{REPORT}、\oldtexttt{CLEARANCE\_SCHEDULE}、\texttt{YBIKE_HISTORY}）：主檔用自然鍵或穩定代碼，交易檔一律用代理鍵。
+\item \textbf{避免更新異常與資料冗餘：} 系所獨立成 \texttt{DEPARTMENT} 主檔，避免自由文字拼法不一致；轉系後學號不變但系所會變，系所無法由學號推導，須另外儲存。\texttt{USER} 的衍生屬性（如 \oldtexttt{Avg\_Owner\_Score}、\oldtexttt{Contribution\_Hours}）與上一棒還車照片皆不物化，改由查詢即時計算，避免多表同步寫入。
+\item \textbf{避免 NULL：} 雙向評價若留在 \texttt{RENTAL} 同一列，會因評價是選填而大量為 NULL，因此獨立成 \texttt{RATING}，只有實際評價才新增一列。
+\item \textbf{Join 不產生 spurious tuples：} 每條外來鍵皆正確參考被參考表的候選鍵，確保 join 結果每筆對應唯一且正確的來源列。
+\end{itemize}
+
+\subsubsection{候選鍵與功能相依性}
+
+經檢視本系統的 12 張資料表，各關聯的候選鍵如下：
+
+\begin{quote}\ttfamily\footnotesize\noindent
+DEPARTMENT: \{Dept\_id\}, \{Dept\_Name\}\\
+USER: \{User\_id\}\\
+BIKE: \{Bike\_id\}\\
+BIKE\_FEATURE: \{Bike\_id, Feature\}\\
+LANDMARK: \{Landmark\_id\}, \{Landmark\_Name\}\\
+CLEARANCE\_SCHEDULE: \{Schedule\_id\}\\
+AVAILABLE\_SLOT: \{Slot\_id\}\\
+RENTAL: \{Rental\_id\}\\
+RATING: \{Rental\_id, Rater\_Role\}\\
+REPORT: \{Report\_id\}\\
+YBIKE\_STATION: \{Sno\}, \{Sna\}\\
+YBIKE\_HISTORY: \{Sno, Update\_Time\}
+\end{quote}
+
+各關聯的核心功能相依性如下：
+
+\begin{quote}\ttfamily\footnotesize\noindent
+FD1: \{Dept\_id\} $\to$ \{Dept\_Name\}\\
+FD2: \{User\_id\} $\to$ \{User\_Name, Password\_Hash, Role, Dept\_id, Status\}\\
+FD3: \{Bike\_id\} $\to$ \{Owner\_id, Lock\_Password\_Hash, Lock\_Password\_Updated\_At, Status\}\\
+FD4: \{Landmark\_id\} $\to$ \{Landmark\_Name, Center\_Lat, Center\_Lng, Status\}\\
+FD5: \{Schedule\_id\} $\to$ \{Landmark\_id, Scheduled\_Date, Start\_Time, End\_Time, Status\}\\
+FD6: \{Slot\_id\} $\to$ \{Bike\_id, Landmark\_id, Open\_At, Return\_Deadline, Init\_Lat, Init\_Lng, Init\_Photo, Allowed\_Radius, Status\}\\
+FD7: \{Rental\_id\} $\to$ \{Borrower\_id, Slot\_id, Start\_At, Actual\_Return\_At, Return\_Lat, Return\_Lng, Return\_Photo, Status\}\\
+FD8: \{Rental\_id, Rater\_Role\} $\to$ \{Score, Comment, Rated\_At\}\\
+FD9: \{Report\_id\} $\to$ \{Reporter\_id, Target\_id, Rental\_id, Report\_Type, Evidence\_Photo, Status, Created\_At, Resolved\_At\}\\
+FD10: \{Sno\} $\to$ \{Sna, Capacity, Latitude, Longitude\}\\
+FD11: \{Sno, Update\_Time\} $\to$ \{Available\_Rent\_Bikes, Available\_Return\_Bikes\}
+\end{quote}
+
+\subsubsection{正規形式檢驗}
+
+\textbf{第一正規化形式（1NF）。} \texttt{BIKE} 包含多值屬性 \texttt{Feature}，因此我們在 \ref{subsec:schema} 節將其獨立拆分為 \texttt{BIKE_FEATURE}；\texttt{RATING} 也以 \{\texttt{Rental_id}, \texttt{Rater_Role}\} 複合鍵取代一列存兩種評價的設計，避免同一列隱含兩個獨立的事實。確保所有屬性皆為不可分割的單一值後，本系統的 schema 滿足 1NF。
+
+\textbf{第二正規化形式（2NF）。} 本系統 12 張表中，排除候選鍵皆為單一屬性的關聯（9 張，候選鍵只有一個屬性，不會存在非鍵屬性只相依於候選鍵一部分的情況）與 all-key relation（\texttt{BIKE_FEATURE}，沒有非鍵屬性）後，真正需要檢驗的只剩 \texttt{RATING} 與 \texttt{YBIKE_HISTORY} 兩張複合鍵關聯：\texttt{RATING} 的 \texttt{Score}、\texttt{Comment}、\texttt{Rated_At} 必須同時知道是哪一筆租借、哪一個角色給的分數才能決定；\texttt{YBIKE_HISTORY} 的車輛數也必須同時知道站點與時間點才能決定。兩者皆為完全功能相依，故所有關聯皆符合 2NF。
+
+\textbf{第三正規化形式（3NF）與 BCNF。} 本系統各表的非鍵屬性都直接相依於該表的主鍵，不存在非鍵屬性決定另一個非鍵屬性的情況，所有功能相依的決定者皆為所屬關聯的超鍵，因此本系統同時符合 3NF 與更嚴格的 BCNF。
+
+\textbf{第四正規化形式（4NF）。} 以 \texttt{BIKE_FEATURE} 為例：假如把車輛特徵與車輛照片這兩個彼此獨立的多值事實塞進同一張關聯 \texttt{BIKE_PHOTO_FEATURE}（欄位為 \texttt{Bike_id}、\texttt{Feature}、\texttt{Photo_url}），則 \texttt{Bike_id} $\twoheadrightarrow$ \texttt{Feature} 與 \texttt{Bike_id} $\twoheadrightarrow$ \texttt{Photo_url} 會同時成立且互相獨立，任意配對都算合法紀錄，形成非平凡的多值相依（MVD），違反 4NF。我們的設計避開了這個陷阱：\texttt{BIKE_FEATURE} 僅承載一個多值事實，\texttt{RATING} 的 \texttt{Rater_Role} 值域固定、其餘屬性相依於整個複合鍵，兩者都只有平凡 MVD，因此全部 12 張資料表皆滿足 4NF。
+
+%綜上所述，本系統的 12 張資料表設計皆符合 1NF 到 4NF 的要求。
+
+\end{document}
