@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { maskName } from '../lib/format'
 import { Trophy } from 'lucide-react'
 import * as api from '../api'
 import { useApp } from '../context/App'
@@ -42,7 +43,7 @@ export default function LeaderboardPage() {
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums ${i < 3 ? 'bg-accent text-white' : 'bg-soft text-muted'}`}>{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <b className="block truncate font-semibold">
-                    {r.name}
+                    {kind === 'user' && !mine(r.id) ? maskName(r.name) : r.name}
                     {mine(r.id) && <span className="ml-2 text-xs font-medium text-muted">{kind === 'dept' ? '我的系所' : '我'}</span>}
                   </b>
                   {r.sub && <span className="text-[13px] text-muted">{r.sub}</span>}

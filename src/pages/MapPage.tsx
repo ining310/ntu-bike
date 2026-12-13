@@ -6,7 +6,7 @@ import type { SlotView, StationView } from '../types'
 import { useAsync } from '../lib/useAsync'
 import { usePosition } from '../lib/usePosition'
 import { distanceMeters, walkMinutes } from '../lib/geo'
-import { formatRemaining, formatTime } from '../lib/format'
+import { formatRemaining, formatTime, maskName } from '../lib/format'
 import { CAMPUS_CENTER } from '../lib/config'
 import { MapView, type MapBounds, type MapMarker } from '../components/MapView'
 import { DragSheet, type SnapKey } from '../components/DragSheet'
@@ -45,7 +45,7 @@ type BikeItem = { kind: 'bike'; id: string; d: number; v: SlotView }
 type YbItem = { kind: 'yb'; id: string; d: number; s: StationView }
 type Item = BikeItem | YbItem
 
-const bikeMatches = (v: SlotView, k: string) => !k || [v.landmark.landmarkName, v.owner.userName, ...v.bike.features].join('').includes(k)
+const bikeMatches = (v: SlotView, k: string) => !k || [v.landmark.landmarkName, maskName(v.owner.userName), ...v.bike.features].join('').includes(k)
 const inBounds = (b: MapBounds, lat: number, lng: number) => lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east
 
 const halfHour = (iso: string) => {

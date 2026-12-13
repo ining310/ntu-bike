@@ -78,3 +78,11 @@ export function todayAt(hhmm: string): Date {
 export function scoreText(v: number | null | undefined): string {
   return v == null ? '—' : v.toFixed(1)
 }
+
+/** 顯示他人姓名時遮蔽中間字：王小明 → 王○明，兩字姓名 → 王○ */
+export function maskName(name: string): string {
+  const chars = [...name]
+  if (chars.length <= 1) return name
+  if (chars.length === 2) return `${chars[0]}○`
+  return `${chars[0]}${'○'.repeat(chars.length - 2)}${chars[chars.length - 1]}`
+}
