@@ -429,21 +429,54 @@ MongoDB \texttt{search_logs} & 約 30,400 & 依租借紀錄生成 \\
 
 本節列出一般使用者與業務經營者最常用的功能所執行的 SQL，參數已代入範例值（實際為參數化查詢），過長的指令以 \texttt{...} 節錄，完整版放在 GitHub 的 \texttt{docs/feature_sql.md}。
 
-\textbf{1. 推薦停放地點}。車主選擇想被借走的時段（例如 15:00），系統統計平日該時段前後 30 分鐘的歷史借車，把校園切成 14 公尺格子，每格的次數擴散到 60 公尺內，再依附近 150 公尺內 YouBike 站此時段缺車的比例加成最多 50\%，分 4 級並挑出彼此至少相距 80 公尺的前三名。下列為第一步與擴散步驟，其餘步驟見效能一節。
+\textbf{1. 推薦停放地點}。
+車主選擇欲查詢的時間後，系統篩選平日該時間前後 30 分鐘的歷史借車紀錄。
+例如選擇 15:00 時，查詢範圍為 14:30 至 15:30（不含 15:30）。
+系統以 \texttt{slot\_id} 連接 \texttt{rental} 與
+\texttt{available\_slot}，取得各筆租借對應的停放座標，
+再按邊長 14 公尺的格子統計借車次數。
+
+以下節錄需求擴散的查詢。\texttt{src} 包含各格的座標
+\texttt{cx}、\texttt{cy} 與借車次數 \texttt{n}。
+查詢將各格的借車次數計入 60 公尺內的格子，
+再加總每個格子收到的次數。
+
 \begin{lstlisting}
-WITH src AS (  -- cells with weekday rentals around 15:00
-  SELECT floor((s.init_lng - 121.5325) * m_lng / 14)::int AS cx,
-         floor((s.init_lat - 25.0105) * 111000 / 14)::int AS cy, count(*) AS n
-  FROM rental r JOIN available_slot s USING (slot_id)
-  WHERE EXTRACT(isodow FROM r.start_at AT TIME ZONE 'Asia/Taipei') <= 5
-    AND local_minutes(r.start_at) >= (15 - 0.5) * 60 AND local_minutes(r.start_at) < (15 + 0.5) * 60
-  GROUP BY 1, 2),
-near AS (      -- spread each cell to neighbours within 60 m
-  SELECT src.cx + dx AS cx, src.cy + dy AS cy, sum(src.n) AS n
-  FROM src, generate_series(-5, 5) dx, generate_series(-5, 5) dy
-  WHERE sqrt(dx * dx + dy * dy) * 14 <= 60 GROUP BY 1, 2) ...
+near AS (
+  SELECT src.cx + dx AS cx, src.cy + dy AS cy,
+         sum(src.n) AS n
+  FROM src, generate_series(-5, 5) dx,
+            generate_series(-5, 5) dy
+  WHERE sqrt(dx * dx + dy * dy) * 14 <= 60
+  GROUP BY 1, 2
+)
 \end{lstlisting}
-執行後回傳熱力格與前三名位置；15:00 時有 2,882 個格子達 1 級以上，前三名為小福樓、女九餐廳與捷運公館站(出口2)附近（平日每小時被借 1.7 至 2.0 次）。
+
+系統以歷史資料中有租借紀錄的平日天數為分母，
+估計各格在該時段的每小時借車需求。
+接著，系統根據同時段的 YouBike 歷史快照計算各站的缺車比例，
+並按距離加權。下列運算式中，\texttt{stp.ratio} 是該站
+可借車數為 0 的快照比例，\texttt{d.m} 是站點與格子中心的距離（公尺）。
+
+\begin{lstlisting}
+COALESCE(
+  max(stp.ratio * (1 - d.m / 150))
+    FILTER (WHERE d.m < 150),
+  0
+) AS s
+\end{lstlisting}
+
+每格採用 150 公尺內各站加權後的最大值作為缺車程度 \(s\)。
+若範圍內沒有符合條件的站點，則取 0。
+後端將每小時借車需求乘上 \(1 + 0.5s\) 得到推薦分數，
+最高加成 50\%，再依分數將熱力格分為四級，
+選出彼此至少相距 80 公尺的前三個推薦位置。
+完整查詢與實作位置見 \texttt{docs/feature\_sql.md}。
+
+以 15:00 為例，系統回傳 2,882 個達第 1 級以上的熱力格。
+前三名依序為小福樓附近、女九餐廳附近與捷運公館站（出口 2）附近，
+這三處估計平日該時段的每小時借車需求介於 1.7 至 2.0 次。
+
 
 \textbf{2. 即時借車}。借車者按下立即借用，後端呼叫資料庫函式 \texttt{borrow_slot}，在同一個交易中先鎖定借車者與時段，再依序檢查並寫入。
 \begin{lstlisting}
@@ -454,7 +487,7 @@ SELECT * FROM available_slot WHERE slot_id = 7 FOR UPDATE;
 -- ... checks: own bike, slot Open and not expired, bike available, Mon-Fri 07:00-22:00,
 --     open_at reached, no active rental on the slot or for the borrower
 SELECT avg(rating.score) FROM rating JOIN rental USING (rental_id)
-WHERE rental.borrower_id = 'B14B02036' AND rating.rater_role = 'Owner';  -- must be >= 3.5
+WHERE rental.borrower_id = 'B14B02036' AND rating.rater_role = 'Owner';  -- reject if the average is below 3.5
 INSERT INTO rental (borrower_id, slot_id, start_at, status) VALUES ('B14B02036', 7, app_now(), 'Ongoing');
 \end{lstlisting}
 成功時新增一筆 \texttt{Ongoing} 租借；已被借走回 \texttt{SLOT_IN_USE}（409），信用評分低於 3.5 回 \texttt{CREDIT_LOW}（403），借自己的車回 \texttt{OWN_BIKE}。
@@ -517,7 +550,18 @@ WHERE r.rental_id = 10001 AND r.borrower_id = 'B14B02036' FOR UPDATE OF s;
 INSERT INTO rental_photo (rental_id, contents) VALUES (10001, :photo);
 UPDATE rental SET status = 'Returned', actual_return_at = app_now(), return_lat = 25.0175, return_lng = 121.5395,
        return_photo = '/api/rentals/10001/photo' WHERE rental_id = 10001;
-UPDATE available_slot SET status = 'Closed' WHERE slot_id = 7 AND (status = 'Unreturned' OR return_deadline <= app_now());
+UPDATE available_slot
+SET status = 'Closed'
+WHERE slot_id = 7
+  AND (
+    status = 'Unreturned'
+    OR return_deadline <= (
+      SELECT actual_return_at
+      FROM rental
+      WHERE rental_id = 10001
+    )
+  );
+
 COMMIT;
 \end{lstlisting}
 已還車的 9,900 筆租借全部在容許半徑內，還車點與停放點平均相距 171 公尺。
@@ -664,5 +708,7 @@ Q4 是我們最重的查詢：實際資料量下約 1 秒，放大到 89 萬筆�
 \section{分工資訊}
 
 \section{專案心得}
+
+高婧窈：這次的專案中，由於我們做的題目與台大學生息息相關，其實很多的討論和實作細節都是建立在作為台大學生所具備的領域知識和商業邏輯上。例如在生成模擬資料其中有關地標建置的部分，即使是串接台大官方的圖資，依然有許多學生日常不會停放單車的雜訊，而需要再寫一些規則進行排除。另外，我們在討論如何使用 YouBike 歷史資料也花了比較多時間，特別是如何與現有 YouBike app 做區別，這都是需要結合日常的觀察和需求，才能讓專案具備真實性。最後非常感謝組員們做了一個很清楚的主要架構，讓整個專案的後續進行更順利。
 
 \end{document}
