@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ClipboardList } from 'lucide-react'
 import * as api from '../api'
 import { useAsync } from '../lib/useAsync'
-import { formatDateTime, formatDuration, hoursBetween } from '../lib/format'
+import { formatDateTime, formatDuration, hoursBetween, maskName } from '../lib/format'
 import { BikeArt } from '../components/BikeArt'
 import { EmptyState, ErrorState, Pill, Segmented, Skeleton } from '../components/ui'
 
@@ -57,7 +57,7 @@ export default function RecordsPage() {
                         </Pill>
                       </div>
                       <span className="block truncate text-[13px] text-muted">
-                        {as === 'borrower' ? `車主 ${v.owner.userName}` : `借車者 ${v.borrower.userName}`} · {v.landmark.landmarkName}
+                        {as === 'borrower' ? `車主 ${maskName(v.owner.userName)}` : `借車者 ${maskName(v.borrower.userName)}`} · {v.landmark.landmarkName}
                       </span>
                       <div className="mt-0.5 flex items-center justify-between text-[12.5px] text-muted">
                         <span>

@@ -2,7 +2,7 @@ import { Star, X, Zap } from 'lucide-react'
 import type { SlotView, StationView } from '../types'
 import { bikeTitle } from '../api'
 import { formatDistanceShort, walkMinutes } from '../lib/geo'
-import { formatTime } from '../lib/format'
+import { formatTime, maskName } from '../lib/format'
 import { BikeArt } from './BikeArt'
 import { turnoverLabel } from './StationCard'
 
@@ -29,7 +29,7 @@ export function BikeRow({ v, onClick, active }: { v: SlotView; onClick: () => vo
       <div className="min-w-0 flex-1">
         <b className="block truncate text-[15px] font-semibold">{bikeTitle(v.bike)}</b>
         <span className="block truncate text-[12.5px] text-muted">
-          {v.landmark.landmarkName} · {v.owner.userName}
+          {v.landmark.landmarkName} · {maskName(v.owner.userName)}
           {v.owner.stats.avgOwnerScore != null ? ` · ★${v.owner.stats.avgOwnerScore.toFixed(1)}` : ''}
         </span>
       </div>
@@ -72,7 +72,7 @@ export function BikeSummary({ v, onOpen, onClose }: { v: SlotView; onOpen: () =>
           <div>
             <b className="block truncate text-[15px] font-semibold">{bikeTitle(v.bike)}</b>
             <span className="block truncate text-[13px] text-muted">
-              {v.landmark.landmarkName} · {v.owner.userName}
+              {v.landmark.landmarkName} · {maskName(v.owner.userName)}
             </span>
           </div>
           <div className="flex items-center justify-between text-[13px]">
