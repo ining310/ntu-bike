@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { MapPin } from 'lucide-react'
 import type { RentalView } from '../types'
 import { nowDate } from '../lib/clock'
-import { formatDate, formatTime } from '../lib/format'
+import { formatDate, formatTime, maskName } from '../lib/format'
 import { Stars } from './ui'
 
 /** 一個開放時段與其接力紀錄 */
@@ -103,7 +103,7 @@ export function SlotTimeline({ history }: { history: RentalView[] }) {
                   <Link to={`/rental/${r.rental.rentalId}`} className="flex min-h-11 items-center gap-2.5 rounded-xl px-1 hover:bg-soft/60">
                     <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: r.rental.status === 'Overdue' ? 'var(--color-bad)' : color(i) }} />
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate text-sm font-semibold">{r.borrower.userName}</b>
+                      <b className="block truncate text-sm font-semibold">{maskName(r.borrower.userName)}</b>
                       <span className="text-xs tabular-nums text-muted">
                         {formatTime(r.rental.startAt)}–{r.rental.actualReturnAt ? formatTime(r.rental.actualReturnAt) : '尚未歸還'}
                         {r.rental.actualReturnAt ? ` · ${duration(r.end - r.start)}` : ''}

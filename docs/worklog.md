@@ -101,12 +101,7 @@
 - 營運日改為週一至週五：新增 migration `006_weekday_only.sql`（`borrow_slot` 加週末檢查、`available_slot` 加平日 CHECK），`slotTimes` 拒絕週末；開放借用頁在週末與「明天是週末」時顯示提示並停用送出；資料產生器在週末執行時不產生開放中與借用中的時段。
 - 新增期末報告初版 `docs/report/report.tex`（含編譯後的 PDF 與 ER 圖）；參考資料（助教範例、老師批改整理）放入 `ref/`。分工與心得待補。
 
-## 2026-12-14（移除未使用的 NoSQL 產生器）
-- 刪除 `data/nosql_data_generate.py`：它是平行產生一整套 MongoDB 文件的早期實驗，輸出沒有被任何程式使用；實際的搜尋事件由 `npm run db:seedsearch` 從 PostgreSQL 的租借資料產生。`data/README.md` 同步更新。
-
-## 2026-12-14（虛構姓名與遮罩）
-- 資料產生器的使用者姓名由 `User_N` 改為虛構的中文姓名（`data/fake_names.py`，獨立亂數與固定種子，不影響其他資料）。
-- 畫面顯示他人姓名時遮蔽中間字（`maskName`，王○明）：地圖卡片、時段詳情、租借頁、租借紀錄、評價頁、榮譽榜；自己的名字與後台維持完整顯示。
-
-## 2026-12-14（車主過去行程時間軸）
-- 「我的單車」詳情頁的「借用紀錄」改為「過去行程」：依開放時段分組，每個時段一條時間軸，借車者各一段色條（逾期為紅色斜紋），下方列出借車者、起訖與時長、評分（`SlotTimeline.tsx`）。線段色為 `index.css` 的 `--color-seg-1` 至 `--color-seg-5`。
+## 2026-12-14（姓名遮罩、過去行程時間軸與資料產生器整理）
+- 使用者姓名改為虛構中文姓名（`data/fake_names.py`，獨立亂數、固定種子，不影響其他資料）；畫面顯示他人姓名時遮蔽中間字（`maskName`，王○明），自己的名字與後台維持完整顯示。
+- 「我的單車」詳情的「借用紀錄」改為「過去行程」：依開放時段分組，每個時段一條時間軸，借車者各一段色條（逾期為紅色斜紋），下方列出借車者、起訖與時長、評分（`SlotTimeline.tsx`，色票為 `index.css` 的 `--color-seg-1` 至 `--color-seg-5`）。
+- 刪除未使用的 `data/nosql_data_generate.py`；搜尋事件由 `npm run db:seedsearch` 從 PostgreSQL 的租借資料產生。
