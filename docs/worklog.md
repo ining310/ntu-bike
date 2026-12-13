@@ -103,3 +103,11 @@
 
 ## 2026-12-13（模擬目前位置）
 - 展示模式新增「模擬目前位置」：帳號頁開啟後可在地圖上點選校園內任一處（`SimLocationSheet`、`simPosition.ts`），地圖與距離排序以該處為起點。
+
+## 2026-12-14（姓名遮罩、過去行程時間軸與資料產生器整理）
+- 使用者姓名改為虛構中文姓名（`data/fake_names.py`，獨立亂數、固定種子，不影響其他資料）；畫面顯示他人姓名時遮蔽中間字（`maskName`，王○明），自己的名字與後台維持完整顯示。
+- 「我的單車」詳情的「借用紀錄」改為「過去行程」：依開放時段分組，每個時段一條時間軸，借車者各一段色條（逾期為紅色斜紋），下方列出借車者、起訖與時長、評分（`SlotTimeline.tsx`，色票為 `index.css` 的 `--color-seg-1` 至 `--color-seg-5`）。
+- 刪除未使用的 `data/nosql_data_generate.py`；搜尋事件由 `npm run db:seedsearch` 從 PostgreSQL 的租借資料產生。
+- 移除未使用的 `backend/dev/prepare-http-demo.mjs`、`seed_borrow.sql`、`seed:http` 指令與 `lookupUserName`（舊的早期示範流程）。
+- 文件整理：`backend/README.md` 只保留 API 對照與交易約定；`README.md` 新增資料庫備份與還原；`data/README.md` 修正歷史範圍、平日條件與輸入檔；`CLAUDE.md` 字重改為 400 至 700 並補姓名遮蔽規則；`screens_and_navigation.md` 補過去行程。
+- `db:seedsearch`：查詢加排序，並以資料庫的 `app_now()` 取代系統時間為「現在」，同一份資料與時鐘下每次產生相同的 30,400 筆搜尋事件，MongoDB 不需另外備份；`data/backup/` 放入 12/9 15:00 的 PostgreSQL 備份。

@@ -12,7 +12,7 @@ npm install && npm --prefix backend install
 
 # 0. 啟動 PostgreSQL 與 MongoDB（每次重開機後）
 #    PostgreSQL：Ubuntu／WSL `sudo service postgresql start`；macOS `brew services start postgresql@14`
-#    MongoDB：docker run -d --name ntubike-mongo -p 27017:27017 mongo:6
+#    MongoDB：docker start ntubike-mongo || docker run -d --name ntubike-mongo -p 27017:27017 mongo:6
 
 # 1. 資料庫與環境變數（.env.local 會被後端與 npm run db:* 自動讀取）
 createdb ntu_bike
@@ -21,7 +21,7 @@ cp .env.example .env.local     # 資料庫或 MongoDB 位置不同時，編輯�
 
 # 2. 建立資料表、產生並載入資料（約 1 分鐘）
 npm run db:migrate
-(cd data && python3 data_generate.py)
+(cd data && python3 data_generate.py --now "2026-12-09 15:00")
 psql ntu_bike -f data/ntu_p2p_bike_massive.sql
 npm run db:postload
 npm run db:seedsearch          # 以租借資料產生示範搜尋事件，載入 MongoDB（可重複執行）
@@ -42,6 +42,18 @@ npm run dev                    # 前端，另開終端機；開啟其顯示的�
 簡短示例：登入 → 地圖點選附近單車 → 立即借用 → 查看大鎖密碼 → 還車（拍照並通過定位驗證）→ 給予評價。
 
 展示或錄影時若要假裝成其他時間：`npm run db:clock -- "2026-12-16 15:00"`，重啟後端並重新整理頁面（`--reset` 還原）。
+
+## 資料庫備份與還原
+備份為 2026-12-09 15:00 的資料（`data/backup/ntu_bike_2026-12-09_1500.sql`，由 `pg_dump` 匯出，含資料表結構、資料、可登入的帳號密碼與加密後的大鎖密碼），可取代上面第 2 步的 `db:migrate`、產生資料與載入：
+
+```bash
+createdb ntu_bike
+psql -X -v ON_ERROR_STOP=1 ntu_bike -f data/backup/ntu_bike_2026-12-09_1500.sql
+npm run db:clock -- "2026-12-09 15:00"   # 應用程式時鐘存在資料庫設定，不在備份檔內；設定後重啟後端
+npm run db:seedsearch                    # 搜尋事件在 MongoDB，須先啟動 MongoDB；不在備份檔內
+```
+
+大鎖密碼以 `NTUBIKE_LOCK_KEY` 加密，須使用與 `.env.example` 相同的金鑰才能解開。
 
 ## 結構
 - `src/`：前端；`src/api/` 為資料入口（呼叫後端 `/api`）。

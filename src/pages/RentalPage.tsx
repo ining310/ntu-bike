@@ -7,7 +7,7 @@ import { useAsync } from '../lib/useAsync'
 import { useNow } from '../lib/useNow'
 import { distanceMeters } from '../lib/geo'
 import { creditLabel } from '../lib/credit'
-import { formatDateTime, formatDuration, formatRemaining, formatTime, hoursBetween } from '../lib/format'
+import { formatDateTime, formatDuration, formatRemaining, formatTime, hoursBetween, maskName } from '../lib/format'
 import { MapView } from '../components/MapView'
 import { RateSheet } from '../components/RateSheet'
 import { Avatar, Button, ErrorState, InfoRow, PageHeader, PageSkeleton, Photo, Pill, Stars } from '../components/ui'
@@ -42,7 +42,7 @@ export default function RentalPage() {
 
   return (
     <div className="pb-[calc(96px+env(safe-area-inset-bottom))]">
-      <PageHeader title={api.bikeTitle(bike)} sub={isBorrower ? '我的借用' : `借車者 ${borrower.userName}`} back="/records" />
+      <PageHeader title={api.bikeTitle(bike)} sub={isBorrower ? '我的借用' : `借車者 ${maskName(borrower.userName)}`} back="/records" />
       <div className="fade-in space-y-6 px-4 py-4">
         {/* 狀態 */}
         <div className={`rounded-card p-4 ${r.status === 'Overdue' ? 'bg-bad-bg' : active ? 'bg-soft' : 'bg-good-bg'}`}>
@@ -93,7 +93,7 @@ export default function RentalPage() {
         <section>
           <InfoRow
             icon={<Avatar name={other.userName} dark />}
-            title={`${isBorrower ? '車主' : '借車者'} ${other.userName}`}
+            title={`${isBorrower ? '車主' : '借車者'} ${maskName(other.userName)}`}
             sub={`${other.deptName} · ${isBorrower ? `車主信用 ${creditLabel(other.stats.avgOwnerScore).text}` : `借車者信用 ${creditLabel(other.stats.avgBorrowerScore).text}`}`}
             right={
               <Link to={`/users/${other.userId}/reviews`} className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
@@ -149,7 +149,7 @@ export default function RentalPage() {
         </div>
       )}
 
-      <RateSheet open={rateOpen} onClose={() => setRateOpen(false)} rentalId={id} targetName={other.userName} role={myRole} onDone={() => { reload(); toast('感謝你的評價', 'good') }} />
+      <RateSheet open={rateOpen} onClose={() => setRateOpen(false)} rentalId={id} targetName={maskName(other.userName)} role={myRole} onDone={() => { reload(); toast('感謝你的評價', 'good') }} />
     </div>
   )
 }

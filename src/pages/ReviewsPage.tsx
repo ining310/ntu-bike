@@ -2,13 +2,15 @@ import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { MessageSquare } from 'lucide-react'
 import * as api from '../api'
+import { useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
-import { relativeTime, scoreText } from '../lib/format'
+import { maskName, relativeTime, scoreText } from '../lib/format'
 import { creditLabel } from '../lib/credit'
 import { Avatar, EmptyState, ErrorState, PageHeader, PageSkeleton, Pill, Segmented, Skeleton, Stars } from '../components/ui'
 
 export default function ReviewsPage() {
   const { userId = '' } = useParams()
+  const { user } = useApp()
   const [as, setAs] = useState<'Owner' | 'Borrower'>('Owner')
   const profile = useAsync(() => api.getProfile(userId), [userId])
   const reviews = useAsync(() => api.listReviews(userId, as), [userId, as])
@@ -28,7 +30,7 @@ export default function ReviewsPage() {
 
   return (
     <div>
-      <PageHeader title="評價" sub={`${p.userName} · ${p.deptName}`} />
+      <PageHeader title="評價" sub={`${p.userId === user?.userId ? p.userName : maskName(p.userName)} · ${p.deptName}`} />
       <div className="fade-in">
         <div className="px-4 pt-4">
           <Segmented
@@ -74,7 +76,7 @@ export default function ReviewsPage() {
                   <div className="flex items-center gap-3">
                     <Avatar name={r.raterName} />
                     <div className="min-w-0">
-                      <p className="font-semibold leading-tight">{r.raterName}</p>
+                      <p className="font-semibold leading-tight">{maskName(r.raterName)}</p>
                       <p className="text-[13px] text-muted">{r.raterDept}</p>
                     </div>
                   </div>

@@ -6,7 +6,7 @@ import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
 import { usePosition } from '../lib/usePosition'
 import { formatDistance } from '../lib/geo'
-import { formatTime, relativeTime, scoreText } from '../lib/format'
+import { formatTime, maskName, relativeTime, scoreText } from '../lib/format'
 import { creditLabel } from '../lib/credit'
 import { CREDIT_THRESHOLD } from '../lib/config'
 import { Avatar, Button, ErrorState, InfoRow, Photo, Pill, Sheet, Skeleton, Stars } from '../components/ui'
@@ -97,7 +97,7 @@ export default function SlotDetailPage() {
             </button>
 
             <div className="mt-2">
-              <InfoRow icon={<Avatar name={data.owner.userName} size={40} dark />} title={`車主 ${data.owner.userName}`} sub={`${data.owner.deptName} · 累計貢獻 ${data.owner.stats.contributionHours} 小時`} />
+              <InfoRow icon={<Avatar name={data.owner.userName} size={40} dark />} title={`車主 ${maskName(data.owner.userName)}`} sub={`${data.owner.deptName} · 累計貢獻 ${data.owner.stats.contributionHours} 小時`} />
               <InfoRow icon={<Clock size={20} />} title={`今天 ${formatTime(data.slot.returnDeadline)} 前歸還`} sub="逾期將記錄為未歸還" />
               <InfoRow icon={<MapPin size={20} />} title={`容許還車範圍 ${data.slot.allowedRadius} 公尺`} sub="還車需拍照，並通過定位驗證" />
             </div>
@@ -119,7 +119,7 @@ export default function SlotDetailPage() {
                     <div key={r.rating.rentalId} className="rounded-card border border-line p-4">
                       <div className="flex items-center gap-2 text-xs text-muted">
                         <Star size={12} className="fill-ink text-ink" />
-                        <b className="text-ink">{r.rating.score}.0</b> · {r.raterName} · {relativeTime(r.rating.ratedAt)}
+                        <b className="text-ink">{r.rating.score}.0</b> · {maskName(r.raterName)} · {relativeTime(r.rating.ratedAt)}
                       </div>
                       <p className="mt-1.5 text-[15px] leading-relaxed">{r.rating.comment || '（未留下評語）'}</p>
                     </div>
