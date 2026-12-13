@@ -14,7 +14,7 @@ python3 data_generate.py --now "2026-12-09 15:00"  # 指定「現在」（台北
 - `data_generate.py` 輸出：`ntu_p2p_bike_csv_data.zip`、`ntu_p2p_bike_massive.sql`。
 
 ### NoSQL 資料（搜尋事件）
-MongoDB 只存搜尋事件 `search_logs`，由 PostgreSQL 的租借與地標產生：`npm run db:seedsearch`（見專案根目錄 README）。
+MongoDB 只存搜尋事件 `search_logs`，由 PostgreSQL 的租借與地標產生：`npm run db:seedsearch`（見專案根目錄 README）。種子固定且以資料庫時鐘為「現在」，同一份資料與時鐘下每次產生相同的事件。
 
 ## 「現在」與資料
 

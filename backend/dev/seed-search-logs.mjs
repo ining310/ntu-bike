@@ -1,4 +1,5 @@
 // 由 PostgreSQL 的租借與地標產生示範搜尋事件並載入 MongoDB（會先清空 search_logs，可重複執行）
+//   亂數種子固定，且以 app_now() 為「現在」：同一份資料與同一個時鐘（db:clock）下，每次產生的事件相同
 //   借車前 1–20 分鐘有一筆搜尋該地標；另加入無轉換的地標、關鍵字與「搜尋此區域」事件
 import '../env.mjs'
 import pg from 'pg'
@@ -15,9 +16,10 @@ const pick = (list) => list[Math.floor(rand() * list.length)]
 const KEYWORDS = ['黑色', '白色', '藍色', '紅色', '有車籃', '摺疊', '淑女車', '登山車', '公路車', '有後座']
 
 try {
-  const landmarks = (await db.query("SELECT landmark_id, center_lat, center_lng FROM landmark WHERE status = 'Active'")).rows
-  const users = (await db.query("SELECT user_id FROM app_user WHERE role = 'User' AND status = 'Active'")).rows.map((r) => r.user_id)
-  const rentals = (await db.query(`SELECT r.borrower_id, r.start_at, s.landmark_id FROM rental r JOIN available_slot s USING (slot_id)`)).rows
+  // 固定排序與以資料庫的應用程式時間（app_now，可用 npm run db:clock 設定）為「現在」，同一份資料每次產生的事件相同
+  const landmarks = (await db.query("SELECT landmark_id, center_lat, center_lng FROM landmark WHERE status = 'Active' ORDER BY landmark_id")).rows
+  const users = (await db.query("SELECT user_id FROM app_user WHERE role = 'User' AND status = 'Active' ORDER BY user_id")).rows.map((r) => r.user_id)
+  const rentals = (await db.query(`SELECT r.borrower_id, r.start_at, s.landmark_id FROM rental r JOIN available_slot s USING (slot_id) ORDER BY r.rental_id`)).rows
   const hours = [8, 9, 12, 13, 17, 18] // 台北時間的搜尋高峰
   const events = []
   const base = { keyword: null, landmark_id: null, search_location: null, radius_m: null }
@@ -29,7 +31,7 @@ try {
   const weight = new Map()
   for (const r of rentals) weight.set(Number(r.landmark_id), (weight.get(Number(r.landmark_id)) ?? 0) + 1)
   const hot = landmarks.map((l) => l.landmark_id).flatMap((id) => Array(1 + (weight.get(Number(id)) ?? 0)).fill(Number(id)))
-  const now = Date.now()
+  const now = (await db.query('SELECT app_now() AS now')).rows[0].now.getTime()
   const someTime = () => {
     const d = new Date(now - int(0, 29) * 86400_000)
     d.setUTCHours(pick(hours) - 8, int(0, 59), int(0, 59), 0) // 台北時間
