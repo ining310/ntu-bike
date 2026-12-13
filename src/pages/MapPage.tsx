@@ -4,6 +4,7 @@ import { ArrowUpDown, Bike, Check, ChevronRight, LocateFixed, MapPin, Search, Sl
 import * as api from '../api'
 import type { SlotView, StationView } from '../types'
 import { useAsync } from '../lib/useAsync'
+import { usePolling } from '../lib/usePolling'
 import { usePosition } from '../lib/usePosition'
 import { distanceMeters, walkMinutes } from '../lib/geo'
 import { formatRemaining, formatTime, maskName } from '../lib/format'
@@ -72,6 +73,11 @@ export default function MapPage() {
 
   const slots = useAsync(() => api.listOpenSlots(pos), [Math.round(pos.lat * 5000), Math.round(pos.lng * 5000)])
   const stations = useAsync(() => api.listStations(), [])
+  // 站點（YouBike 快照以分鐘為單位）與共享車皆每分鐘更新；只更新資料，不重置選取與地圖位置
+  usePolling(() => {
+    stations.reload()
+    slots.reload()
+  }, 60_000)
   const active = useAsync(() => api.getActiveRental(), [user?.userId])
 
   const sortOpts = SORTS[layer]

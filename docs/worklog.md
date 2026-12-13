@@ -108,3 +108,4 @@
 - 移除未使用的 `backend/dev/prepare-http-demo.mjs`、`seed_borrow.sql`、`seed:http` 指令與 `lookupUserName`（舊的早期示範流程）。
 - 文件整理：`backend/README.md` 只保留 API 對照與交易約定；`README.md` 新增資料庫備份與還原；`data/README.md` 修正歷史範圍、平日條件與輸入檔；`CLAUDE.md` 字重改為 400 至 700 並補姓名遮蔽規則；`screens_and_navigation.md` 補過去行程。
 - `db:seedsearch`：查詢加排序，並以資料庫的 `app_now()` 取代系統時間為「現在」，同一份資料與時鐘下每次產生相同的 30,400 筆搜尋事件，MongoDB 不需另外備份；`data/backup/` 放入 12/9 15:00 的 PostgreSQL 備份。
+- 地圖頁每 60 秒自動更新共享車與 YouBike 站點（`usePolling`，分頁在背景時暫停）。
