@@ -1,6 +1,6 @@
 # data
 
-資料產生器與輸入資料。本目錄包含關聯式資料庫 (SQL) 與非關聯式資料庫 (NoSQL) 的測試資料生成腳本，用於模擬台大校園 P2P 單車共享系統的運作狀況。
+資料產生器與輸入資料。本目錄包含關聯式資料庫 (SQL) 的測試資料生成腳本，用於模擬台大校園 P2P 單車共享系統的運作狀況。
 
 ```bash
 cd data
@@ -8,22 +8,13 @@ cd data
 # 1. 產生關聯式資料 (SQL / CSV)
 python3 data_generate.py                           # 「現在」= 執行時間
 python3 data_generate.py --now "2026-12-04 15:00"  # 指定「現在」（台北時間），結果可重現
-
-# 2. 產生 NoSQL 資料 (MongoDB JSONL)
-python3 nosql_data_generate.py
-python3 nosql_data_generate.py --now "2026-12-04 15:00"
 ```
 
 執行需安裝 `pandas` 套件。
 - `data_generate.py` 輸出：`ntu_p2p_bike_csv_data.zip`、`ntu_p2p_bike_massive.sql`。
-- `nosql_data_generate.py` 輸出：`ntu_p2p_bike_nosql_data.zip`（內含 7 個聚合後的 `.jsonl` 集合檔，含 GeoJSON 座標格式）。
 
-### NoSQL 輸出集合 (Collections)
-針對 MongoDB 的特性進行了反正規化與文件嵌套設計，共包含以下 7 個集合：
-- `users`、`bikes`、`landmarks`、`ybikes`：基礎實體與地理資訊。
-- `slots`：核心聚合文件（直接內嵌該時段所有的 `rentals` 租借紀錄與 `ratings` 評價）。
-- `reports`：檢舉與違規處理紀錄。
-- `search_logs`：**搜尋行為紀錄**（包含搜尋後借車成功的轉換，以及搜尋卻未借車的流失資料，專供漏斗與轉換率分析使用）。
+### NoSQL 資料（搜尋事件）
+MongoDB 只存搜尋事件 `search_logs`，由 PostgreSQL 的租借與地標產生：`npm run db:seedsearch`（見專案根目錄 README）。
 
 ## 「現在」與資料
 

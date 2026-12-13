@@ -100,3 +100,6 @@
 ## 2026-12-11（週末不營運與期末報告）
 - 營運日改為週一至週五：新增 migration `006_weekday_only.sql`（`borrow_slot` 加週末檢查、`available_slot` 加平日 CHECK），`slotTimes` 拒絕週末；開放借用頁在週末與「明天是週末」時顯示提示並停用送出；資料產生器在週末執行時不產生開放中與借用中的時段。
 - 新增期末報告初版 `docs/report/report.tex`（含編譯後的 PDF 與 ER 圖）；參考資料（助教範例、老師批改整理）放入 `ref/`。分工與心得待補。
+
+## 2026-12-14（移除未使用的 NoSQL 產生器）
+- 刪除 `data/nosql_data_generate.py`：它是平行產生一整套 MongoDB 文件的早期實驗，輸出沒有被任何程式使用；實際的搜尋事件由 `npm run db:seedsearch` 從 PostgreSQL 的租借資料產生。`data/README.md` 同步更新。
