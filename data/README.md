@@ -7,7 +7,7 @@ cd data
 
 # 1. 產生關聯式資料 (SQL / CSV)
 python3 data_generate.py                           # 「現在」= 執行時間
-python3 data_generate.py --now "2026-12-04 15:00"  # 指定「現在」（台北時間），結果可重現
+python3 data_generate.py --now "2026-12-09 15:00"  # 指定「現在」（台北時間），結果可重現
 ```
 
 執行需安裝 `pandas` 套件。
@@ -18,10 +18,10 @@ MongoDB 只存搜尋事件 `search_logs`，由 PostgreSQL 的租借與地標產�
 
 ## 「現在」與資料
 
-- 歷史為最近 30 個已結束的營運日；進行中的資料依「現在」產生。
-- 07:05–21:55：有開放中（Open）、借用中（Ongoing）與逾期未還（Unreturned、Overdue）。
-- 其餘時間：只有逾期未還，沒有 Open 與 Ongoing（開放時段最晚 22:00 結束）。22:00 後今天也算歷史。
-- 逾期未還分布在最近 5 天內任一天，不分營運時間內外；逾期的單車與借車者占用到現在。
+- 歷史為最近 30 個日曆天內已結束的平日（週末不營運，不產生資料，約 21 至 22 個營運日）；進行中的資料依「現在」產生。
+- 平日 07:05–21:55：有開放中（Open）、借用中（Ongoing）與逾期未還（Unreturned、Overdue）。
+- 其餘時間（含週末）：只有逾期未還，沒有 Open 與 Ongoing（開放時段最晚 22:00 結束）。22:00 後今天也算歷史。
+- 逾期未還分布在最近 5 天內（含今天）的任一平日，不分營運時間內外；逾期的單車與借車者占用到現在。
 - 進行中資料只在產生當下正確；展示前請重新產生，或用 `--now` 搭配後端時鐘偏移。
 - 使用者姓名為虛構（`fake_names.py`，獨立亂數、固定種子，不影響其他資料）；畫面上顯示他人姓名時會遮蔽中間字。
 
@@ -29,7 +29,8 @@ MongoDB 只存搜尋事件 `search_logs`，由 PostgreSQL 的租借與地標產�
 
 | 檔案 | 來源 |
 |---|---|
-| `ntu_departments_only_bachelor.json` | 台大學士班系所 |
+| `ntu_departments_only_bachelor.json` | 台大學士班系所（78 個），產生器讀取此檔 |
+| `ntu_departments.json` | 台大全部系所（326 個，含研究所），產生器不讀取 |
 | `ntu_landmarks.json` | 台大總務處官方地圖 WFS 加 OpenStreetMap Overpass（`fetch_ntu_landmarks.py`） |
 | `stations_ntu_2026-10-26.csv` | TDX YouBike 站點，台大周邊 162 站 |
 | `ybike_history_ntu_2026-10-20.jsonl.gz` | TDX YouBike 每分鐘快照，見下 |

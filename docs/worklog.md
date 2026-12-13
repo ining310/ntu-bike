@@ -106,3 +106,4 @@
 - 「我的單車」詳情的「借用紀錄」改為「過去行程」：依開放時段分組，每個時段一條時間軸，借車者各一段色條（逾期為紅色斜紋），下方列出借車者、起訖與時長、評分（`SlotTimeline.tsx`，色票為 `index.css` 的 `--color-seg-1` 至 `--color-seg-5`）。
 - 刪除未使用的 `data/nosql_data_generate.py`；搜尋事件由 `npm run db:seedsearch` 從 PostgreSQL 的租借資料產生。
 - 移除未使用的 `backend/dev/prepare-http-demo.mjs`、`seed_borrow.sql`、`seed:http` 指令與 `lookupUserName`（舊的早期示範流程）。
+- 文件整理：`backend/README.md` 只保留 API 對照與交易約定；`README.md` 新增資料庫備份與還原；`data/README.md` 修正歷史範圍、平日條件與輸入檔；`CLAUDE.md` 字重改為 400 至 700 並補姓名遮蔽規則；`screens_and_navigation.md` 補過去行程。
