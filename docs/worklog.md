@@ -105,3 +105,4 @@
 - 使用者姓名改為虛構中文姓名（`data/fake_names.py`，獨立亂數、固定種子，不影響其他資料）；畫面顯示他人姓名時遮蔽中間字（`maskName`，王○明），自己的名字與後台維持完整顯示。
 - 「我的單車」詳情的「借用紀錄」改為「過去行程」：依開放時段分組，每個時段一條時間軸，借車者各一段色條（逾期為紅色斜紋），下方列出借車者、起訖與時長、評分（`SlotTimeline.tsx`，色票為 `index.css` 的 `--color-seg-1` 至 `--color-seg-5`）。
 - 刪除未使用的 `data/nosql_data_generate.py`；搜尋事件由 `npm run db:seedsearch` 從 PostgreSQL 的租借資料產生。
+- 移除未使用的 `backend/dev/prepare-http-demo.mjs`、`seed_borrow.sql`、`seed:http` 指令與 `lookupUserName`（舊的早期示範流程）。

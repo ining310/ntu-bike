@@ -64,14 +64,6 @@ export const getServerTime = () => call<{ now: string }>('GET', '/time').then((r
 export const listDepartments = () => call<Department[]>('GET', '/departments')
 export const getProfile = (userId: string) => call<UserProfile>('GET', `/users/${encodeURIComponent(userId)}`)
 
-export async function lookupUserName(userId: string): Promise<string | null> {
-  try {
-    return await call<string | null>('GET', `/lookup/user-name${query({ userId })}`)
-  } catch {
-    return null
-  }
-}
-
 /* ---------------- 借車者 ---------------- */
 
 export const listLandmarks = (includeDeleted = false) => call<Landmark[]>('GET', `/landmarks${query({ includeDeleted: includeDeleted ? 1 : undefined })}`)
