@@ -24,6 +24,7 @@ npm run db:migrate
 (cd data && python3 data_generate.py --now "2026-12-09 15:00")
 psql ntu_bike -f data/ntu_p2p_bike_massive.sql
 npm run db:postload
+npm run db:clock -- "2026-12-09 15:00"
 npm run db:seedsearch          # 以租借資料產生示範搜尋事件，載入 MongoDB（可重複執行）
 
 # 3. 啟動
