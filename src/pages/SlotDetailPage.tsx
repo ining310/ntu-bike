@@ -6,7 +6,7 @@ import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
 import { usePosition } from '../lib/usePosition'
 import { formatDistance } from '../lib/geo'
-import { formatTime, relativeTime, scoreText } from '../lib/format'
+import { formatTime, maskName, relativeTime, scoreText } from '../lib/format'
 import { creditLabel } from '../lib/credit'
 import { CREDIT_THRESHOLD } from '../lib/config'
 import { Avatar, Button, ErrorState, InfoRow, Photo, Pill, Sheet, Skeleton, Stars } from '../components/ui'
@@ -21,6 +21,7 @@ export default function SlotDetailPage() {
   const reviews = useAsync(() => (data ? api.listReviews(data.owner.userId, 'Owner') : Promise.resolve([])), [data?.owner.userId])
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [failMsg, setFailMsg] = useState('') // 借用失敗（例如被同時借走）：停留在確認視窗顯示原因
 
   if (error) return <ErrorState message={error.message} onRetry={reload} />
 
@@ -37,25 +38,29 @@ export default function SlotDetailPage() {
 
   async function borrow() {
     setBusy(true)
+    setFailMsg('')
     try {
       const r = await api.borrowSlot(Number(slotId))
       toast('借用成功，請依指示取車', 'good')
       nav(`/rental/${r.rentalId}`, { replace: true })
     } catch (e) {
-      toast(errMsg(e), 'bad')
-      setConfirm(false)
+      setFailMsg(errMsg(e))
       reload()
     } finally {
       setBusy(false)
     }
+  }
+  function closeConfirm() {
+    setConfirm(false)
+    setFailMsg('')
   }
 
   const c = data ? creditLabel(data.owner.stats.avgOwnerScore) : null
 
   return (
     <div className="pb-[calc(88px+env(safe-area-inset-bottom))]">
-      <div className="relative h-[250px] bg-[#e4e4e6]">
-        {data ? <Photo src={data.slot.initPhoto} alt="車主停放實景照" className="size-full" /> : <Skeleton className="size-full rounded-none" />}
+      <div className="relative h-[200px] bg-[#e4e4e6]">
+        {data ? <Photo src={data.slot.initPhoto} alt="車主停放實景照" className="size-full" caption="車主拍攝的車輛照片" captionClass="right-3 top-3 px-3 py-1 text-xs" /> : <Skeleton className="size-full rounded-none" />}
         <button aria-label="返回" onClick={() => nav(-1)} className="absolute left-3 top-[max(12px,env(safe-area-inset-top))] grid size-10 place-items-center rounded-full bg-white shadow-float">
           <ChevronLeft size={20} />
         </button>
@@ -97,7 +102,7 @@ export default function SlotDetailPage() {
             </button>
 
             <div className="mt-2">
-              <InfoRow icon={<Avatar name={data.owner.userName} size={40} dark />} title={`車主 ${data.owner.userName}`} sub={`${data.owner.deptName} · 累計貢獻 ${data.owner.stats.contributionHours} 小時`} />
+              <InfoRow icon={<Avatar name={data.owner.userName} size={40} dark />} title={`車主 ${maskName(data.owner.userName)}`} sub={`${data.owner.deptName} · 累計貢獻 ${data.owner.stats.contributionHours} 小時`} />
               <InfoRow icon={<Clock size={20} />} title={`今天 ${formatTime(data.slot.returnDeadline)} 前歸還`} sub="逾期將記錄為未歸還" />
               <InfoRow icon={<MapPin size={20} />} title={`容許還車範圍 ${data.slot.allowedRadius} 公尺`} sub="還車需拍照，並通過定位驗證" />
             </div>
@@ -119,7 +124,7 @@ export default function SlotDetailPage() {
                     <div key={r.rating.rentalId} className="rounded-card border border-line p-4">
                       <div className="flex items-center gap-2 text-xs text-muted">
                         <Star size={12} className="fill-ink text-ink" />
-                        <b className="text-ink">{r.rating.score}.0</b> · {r.raterName} · {relativeTime(r.rating.ratedAt)}
+                        <b className="text-ink">{r.rating.score}.0</b> · {maskName(r.raterName)} · {relativeTime(r.rating.ratedAt)}
                       </div>
                       <p className="mt-1.5 text-[15px] leading-relaxed">{r.rating.comment || '（未留下評語）'}</p>
                     </div>
@@ -144,7 +149,7 @@ export default function SlotDetailPage() {
         </div>
       </div>
 
-      <Sheet open={confirm} onClose={() => setConfirm(false)} title="確認借用">
+      <Sheet open={confirm} onClose={closeConfirm} title="確認借用">
         {data && (
           <div className="space-y-4 pb-2">
             <ul className="space-y-2 text-[15px] leading-relaxed">
@@ -152,8 +157,9 @@ export default function SlotDetailPage() {
               <li>還車時需拍照，且位於停放點 <b>{data.slot.allowedRadius} 公尺</b>內。</li>
               <li>逾期未還將影響信用評分。</li>
             </ul>
-            <Button block loading={busy} onClick={borrow}>
-              確認借用
+            {failMsg && <p className="rounded-xl bg-bad-bg px-3 py-2.5 text-sm font-semibold text-bad">{failMsg}</p>}
+            <Button block loading={busy} disabled={!!failMsg || !!blocked} onClick={borrow}>
+              {blocked ?? (failMsg ? '無法借用' : '確認借用')}
             </Button>
           </div>
         )}

@@ -4,9 +4,10 @@ import { ArrowUpDown, Bike, Check, ChevronRight, LocateFixed, MapPin, Search, Sl
 import * as api from '../api'
 import type { SlotView, StationView } from '../types'
 import { useAsync } from '../lib/useAsync'
+import { usePolling } from '../lib/usePolling'
 import { usePosition } from '../lib/usePosition'
 import { distanceMeters, walkMinutes } from '../lib/geo'
-import { formatRemaining, formatTime } from '../lib/format'
+import { formatRemaining, formatTime, maskName } from '../lib/format'
 import { CAMPUS_CENTER } from '../lib/config'
 import { MapView, type MapBounds, type MapMarker } from '../components/MapView'
 import { DragSheet, type SnapKey } from '../components/DragSheet'
@@ -45,7 +46,7 @@ type BikeItem = { kind: 'bike'; id: string; d: number; v: SlotView }
 type YbItem = { kind: 'yb'; id: string; d: number; s: StationView }
 type Item = BikeItem | YbItem
 
-const bikeMatches = (v: SlotView, k: string) => !k || [v.landmark.landmarkName, v.owner.userName, ...v.bike.features].join('').includes(k)
+const bikeMatches = (v: SlotView, k: string) => !k || [v.landmark.landmarkName, maskName(v.owner.userName), ...v.bike.features].join('').includes(k)
 const inBounds = (b: MapBounds, lat: number, lng: number) => lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east
 
 const halfHour = (iso: string) => {
@@ -72,6 +73,11 @@ export default function MapPage() {
 
   const slots = useAsync(() => api.listOpenSlots(pos), [Math.round(pos.lat * 5000), Math.round(pos.lng * 5000)])
   const stations = useAsync(() => api.listStations(), [])
+  // 站點（YouBike 快照以分鐘為單位）與共享車皆每分鐘更新；只更新資料，不重置選取與地圖位置
+  usePolling(() => {
+    stations.reload()
+    slots.reload()
+  }, 60_000)
   const active = useAsync(() => api.getActiveRental(), [user?.userId])
 
   const sortOpts = SORTS[layer]
@@ -203,7 +209,7 @@ export default function MapPage() {
   ]
 
   return (
-    <div className="relative h-[calc(100dvh-64px-env(safe-area-inset-bottom,0px))] overflow-hidden">
+    <div className="relative h-[calc(100dvh-var(--clock-h)-64px-env(safe-area-inset-bottom,0px))] overflow-hidden">
       <MapView cluster className="absolute inset-0" markers={markers} selectedId={sel} onSelect={pick} me={pos} center={focus ?? CAMPUS_CENTER} zoom={17} onUserMove={setView} />
 
       {/* 上方：搜尋列 */}

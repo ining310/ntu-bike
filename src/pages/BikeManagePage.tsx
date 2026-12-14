@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { nowDate } from '../lib/clock'
-import { Clock, KeyRound, MapPin, Pencil, TriangleAlert } from 'lucide-react'
+import { Clock, KeyRound, Pencil, TriangleAlert } from 'lucide-react'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
 import { formatDate, formatDateTime, formatTime } from '../lib/format'
 import { Button, ErrorState, Field, InfoRow, Input, PageHeader, PageSkeleton, Photo, Pill, Sheet } from '../components/ui'
+import { SlotTimeline } from '../components/SlotTimeline'
 
 export default function BikeManagePage() {
   const { bikeId } = useParams()
@@ -51,7 +52,7 @@ export default function BikeManagePage() {
           <h2 className="mb-2 text-[17px] font-bold">目前開放時段</h2>
           {activeSlot && activeLandmark ? (
             <div className="overflow-hidden rounded-card border border-line">
-              <Photo src={activeSlot.initPhoto} alt="停放實景照" className="aspect-[16/9] w-full" />
+              <Photo src={activeSlot.initPhoto} alt="停放實景照" className="aspect-[20/9] w-full" />
               <div className="p-4">
                 <div className="flex items-center justify-between">
                   <b className="text-base">{activeLandmark.landmarkName}</b>
@@ -111,27 +112,11 @@ export default function BikeManagePage() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-[17px] font-bold">借用紀錄</h2>
-          {history.length === 0 ? (
-            <p className="rounded-card bg-soft p-4 text-sm text-muted">尚無借用紀錄</p>
-          ) : (
-            <ul className="divide-y divide-line rounded-card border border-line">
-              {history.slice(0, 8).map((h) => (
-                <li key={h.rental.rentalId}>
-                  <Link to={`/rental/${h.rental.rentalId}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-soft/60">
-                    <div className="min-w-0 flex-1">
-                      <b className="block truncate font-semibold">{h.borrower.userName}</b>
-                      <span className="flex items-center gap-1 text-[13px] text-muted">
-                        <MapPin size={12} />
-                        {h.landmark.landmarkName} · {formatDateTime(h.rental.startAt)}
-                      </span>
-                    </div>
-                    <Pill tone={h.rental.status === 'Returned' ? 'good' : h.rental.status === 'Overdue' ? 'bad' : 'dark'}>{h.rental.status === 'Returned' ? '已歸還' : h.rental.status === 'Overdue' ? '逾期' : '借用中'}</Pill>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-[17px] font-bold">過去行程</h2>
+            <span className="text-[13px] text-muted">累計借用 {view.borrowCount} 次{view.avgScore != null ? ` · 平均 ${view.avgScore.toFixed(1)} 分` : ''}</span>
+          </div>
+          <SlotTimeline history={history} />
         </section>
 
         <button onClick={() => setRemoveOpen(true)} disabled={!!activeSlot} className="min-h-11 w-full text-sm font-semibold text-bad disabled:text-muted">

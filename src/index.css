@@ -22,6 +22,16 @@
   --shadow-sheet: 0 6px 24px rgba(0, 0, 0, 0.16);
 }
 
+:root {
+  --clock-h: calc(32px + env(safe-area-inset-top, 0px));
+  /* 接力時間軸：同一時段內各借車者的線段色（低飽和，只用於資料區分） */
+  --color-seg-1: #3f6f9f;
+  --color-seg-2: #c2833a;
+  --color-seg-3: #4f8a6b;
+  --color-seg-4: #8a62a0;
+  --color-seg-5: #5f7185;
+}
+
 html,
 body,
 #root {
@@ -193,6 +203,13 @@ input[type='range'] {
   border-color: #fff;
   padding: 3px 9px;
 }
+.pin.spot {
+  background: #fff;
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-float);
+  padding: 4px 8px;
+}
 .cluster-wrap {
   background: none !important;
   border: 0 !important;
@@ -314,4 +331,8 @@ input[type='range'] {
 .range-dual input[type='range']::-webkit-slider-runnable-track,
 .range-dual input[type='range']::-moz-range-track {
   background: none;
+}
+
+body {
+  padding-top: var(--clock-h);
 }

@@ -100,3 +100,19 @@
 ## 2026-12-11（週末不營運與期末報告）
 - 營運日改為週一至週五：新增 migration `006_weekday_only.sql`（`borrow_slot` 加週末檢查、`available_slot` 加平日 CHECK），`slotTimes` 拒絕週末；開放借用頁在週末與「明天是週末」時顯示提示並停用送出；資料產生器在週末執行時不產生開放中與借用中的時段。
 - 新增期末報告初版 `docs/report/report.tex`（含編譯後的 PDF 與 ER 圖）；參考資料（助教範例、老師批改整理）放入 `ref/`。分工與心得待補。
+
+## 2026-12-13（模擬目前位置）
+- 展示模式新增「模擬目前位置」：帳號頁開啟後可在地圖上點選校園內任一處（`SimLocationSheet`、`simPosition.ts`），地圖與距離排序以該處為起點。
+
+## 2026-12-14（姓名遮罩、過去行程時間軸與資料產生器整理）
+- 使用者姓名改為虛構中文姓名（`data/fake_names.py`，獨立亂數、固定種子，不影響其他資料）；畫面顯示他人姓名時遮蔽中間字（`maskName`，王○明），自己的名字與後台維持完整顯示。
+- 「我的單車」詳情的「借用紀錄」改為「過去行程」：依開放時段分組，每個時段一條時間軸，借車者各一段色條（逾期為紅色斜紋），下方列出借車者、起訖與時長、評分（`SlotTimeline.tsx`，色票為 `index.css` 的 `--color-seg-1` 至 `--color-seg-5`）。
+- 刪除未使用的 `data/nosql_data_generate.py`；搜尋事件由 `npm run db:seedsearch` 從 PostgreSQL 的租借資料產生。
+- 移除未使用的 `backend/dev/prepare-http-demo.mjs`、`seed_borrow.sql`、`seed:http` 指令與 `lookupUserName`（舊的早期示範流程）。
+- 文件整理：`backend/README.md` 只保留 API 對照與交易約定；`README.md` 新增資料庫備份與還原；`data/README.md` 修正歷史範圍、平日條件與輸入檔；`CLAUDE.md` 字重改為 400 至 700 並補姓名遮蔽規則；`screens_and_navigation.md` 補過去行程。
+- `db:seedsearch`：查詢加排序，並以資料庫的 `app_now()` 取代系統時間為「現在」，同一份資料與時鐘下每次產生相同的 30,400 筆搜尋事件，MongoDB 不需另外備份；`data/backup/` 放入 12/9 15:00 的 PostgreSQL 備份。
+- 地圖頁每 60 秒自動更新共享車與 YouBike 站點（`usePolling`，分頁在背景時暫停）。
+- 全站最上方加系統時間橫條（`SystemClock`，後端時間）；各頁、提示與全螢幕頁面隨之下移。
+- 畫面調整：借用失敗時確認視窗不關閉並顯示原因；還車頁加容許範圍圓圈與停放地標說明；照片加說明標籤；開放借用頁開始與歸還時間移到停放位置之上；探索頁收合時可從卡片上滑展開；帳號與登入頁將展示用區塊往下移。
+- 報告：補上分工資訊、四位組員心得與展示影片連結（外部連結加框）；資料庫建置一節補上登入與照片表說明並重排資料量表格、索引一節補上 CREATE INDEX 範例、資料分析開頭改正各項使用的資料庫（同學修改）；重新編譯報告 PDF。
+- 新增 MongoDB 搜尋事件備份 `data/backup/ntu_bike_search_logs_2026-12-09_1500.jsonl.gz`（30,400 筆），README 補上以 `mongoimport` 還原的指令；已在獨立資料庫還原並重跑 `analyze:searches`，結果與報告一致。

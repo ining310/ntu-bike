@@ -8,7 +8,7 @@ export interface MapMarker {
   lat: number
   lng: number
   label: string
-  tone?: 'default' | 'muted' | 'station' | 'landmark' | 'dot' | 'rank'
+  tone?: 'default' | 'muted' | 'station' | 'landmark' | 'dot' | 'rank' | 'spot'
   level?: 'ok' | 'low' | 'empty' // 站點車況（tone=station）
 }
 

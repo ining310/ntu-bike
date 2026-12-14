@@ -9,6 +9,7 @@ import zipfile
 import json
 import string
 import pandas as pd
+from fake_names import make_names
 
 # 人流：地標依名稱歸類，每類一條需求曲線（基準值 + 高峰 (時刻, 寬度, 振幅)）
 PROFILES = {
@@ -216,6 +217,8 @@ def generate_massive_data(now_time=None):
     ]
     user_ids = {u["User_id"] for u in user_data}
 
+    fake_names = make_names(NUM_USERS, reserved=[u["User_Name"] for u in user_data])  # 虛構姓名
+
     count = 0
     while count < NUM_USERS:
         chosen_dept = random.choice(dept_ids)
@@ -227,7 +230,7 @@ def generate_massive_data(now_time=None):
             user_status = random.choices(['Active', 'Deleted'], weights=[95, 5])[0]
             user_data.append({
                 "User_id": uid,
-                "User_Name": f"User_{count}",
+                "User_Name": fake_names[count - 1],
                 "Password_Hash": gen_hash(),
                 "Role": "User",
                 "Dept_id": chosen_dept,

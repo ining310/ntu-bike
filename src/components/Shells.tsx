@@ -81,7 +81,7 @@ export function AdminShell() {
   const loc = useLocation()
   return (
     <div className="mx-auto min-h-dvh w-full max-w-3xl bg-white md:shadow-[0_0_0_1px_var(--color-line)]">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur safe-t">
+      <header className="sticky top-[var(--clock-h)] z-30 border-b border-line bg-white/95 backdrop-blur">
         <div className="flex h-14 items-center justify-between px-4">
           <div>
             <h1 className="text-[17px] font-bold leading-tight">業務經營後台</h1>

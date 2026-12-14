@@ -16,12 +16,12 @@
 \usepackage[normalem]{ulem}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,calc,matrix,shapes.geometric}
-\usepackage[hidelinks]{hyperref}
+\usepackage{hyperref}
 
 % for Chinese
 \usepackage{fontspec}
 \usepackage[BoldFont, SlantFont]{xeCJK}
-\setCJKmainfont{Noto Serif CJK TC}
+\setCJKmainfont{新細明體}
 \renewcommand{\baselinestretch}{1.08}
 
 \parskip=3pt
@@ -87,7 +87,7 @@
 {\large 台大 P2P 單車互助平台}\\[4pt]
 第 21 組：高婧窈 B10A01244、黃昱祺 B11303006、黃亮諭 B11611044、蔡伊甯 B11901131\\
 2026 年 12 月 14 日\\
-\href{https://github.com/ining310/ntu-bike}{GitHub 專案連結}、\href{https://www.youtube.com/}{展示影片連結（待補）}
+\href{https://github.com/ining310/ntu-bike}{GitHub 專案連結}、\href{https://youtu.be/DqemTrzLGUE}{展示影片連結}
 \end{center}
 
 \section{系統分析}
@@ -404,46 +404,140 @@ Admin & \texttt{/api/admin/analytics/searches} & 搜尋事件分析 \\
 
 \subsection{資料庫建置方式及資料來源}
 
-表 \ref{tab:data} 列出各表資料量與來源。\texttt{LANDMARK} 取自 OpenStreetMap 與臺大官方 WFS 的真實校內地標，\texttt{DEPARTMENT} 為臺大學士班系所，\texttt{YBIKE_STATION} 與 \texttt{YBIKE_HISTORY} 來自 TDX 的真實 YouBike 資料（2026 年 10 月 20 日一天、每站約 1,440 筆快照）；\texttt{RENTAL}、\texttt{RATING}、\texttt{REPORT} 等交易資料無真實來源，以 Python 產生器（固定亂數種子）依需求曲線隨機生成。產生器依真實時間軸生成最近 30 個平日，並確保同一台車的時段不重疊、同一時段與同一借車者不同時有兩筆使用中租借，狀態在各表間彼此一致。載入後再以 \texttt{db:postload} 為所有帳號設定示範密碼與大鎖密碼。MongoDB 的搜尋事件由 \texttt{db:seedsearch} 依租借紀錄生成：借車前 1 至 20 分鐘有一筆搜尋該地標，另加入無轉換的搜尋、關鍵字與搜尋此區域事件，共約 30,400 筆。
+表 \ref{tab:data} 列出各表資料量與來源。\texttt{LANDMARK} 取自 OpenStreetMap 與臺大官方 WFS 的真實校內地標，\texttt{DEPARTMENT} 為臺大學士班系所，\texttt{YBIKE_STATION} 與 \texttt{YBIKE_HISTORY} 來自 TDX 的真實 YouBike 資料（2026 年 10 月 20 日一天、每站約 1,440 筆快照）；\texttt{RENTAL}、\texttt{RATING}、\texttt{REPORT} 等交易資料無真實來源，以 Python 產生器（固定亂數種子）依需求曲線隨機生成。產生器依真實時間軸，於最近 30 天內的平日（以 2026 年 12 月 9 日 15:00 為現在，共 22 個營運日）生成歷史租借資料，並確保同一台車的時段不重疊、同一時段與同一借車者在任一時間皆最多只有一筆使用中的租借紀錄，以維持各資料表間的狀態一致性。
+
+載入後再以 \texttt{db:postload} 為所有帳號設定示範密碼，並為各台單車設定大鎖密碼。
+\texttt{APP_SESSION} 用於記錄使用者的登入狀態，
+\texttt{SLOT_PHOTO}、\texttt{RENTAL_PHOTO} 與
+\texttt{REPORT_PHOTO} 則分別儲存開放時段、還車及檢舉的照片。
+上述四張資料表於系統初始化時皆為空，
+後續隨使用者實際操作產生資料。
+
+MongoDB 的搜尋事件由 \texttt{db:seedsearch} 依租借紀錄生成：借車前 1 至 20 分鐘有一筆搜尋該地標，另加入隨機地標搜尋、關鍵字搜尋與「搜尋此區域」事件，共約 30,400 筆。
 
 \begin{table}[H]
-\centering\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.6cm} >{\raggedleft\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{6.0cm}@{}}
+\centering
+\small
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{6pt}
+\begin{tabularx}{\textwidth}{
+    @{}l l r >{\raggedright\arraybackslash}X@{}
+}
 \toprule
-資料表 / Collection & 筆數 & 來源 \\
+\textbf{類別} & \textbf{資料表／Collection}
+& \textbf{筆數} & \textbf{資料來源} \\
 \midrule
-\texttt{USER}／\texttt{DEPARTMENT}／\texttt{BIKE}／\texttt{BIKE_FEATURE} & 1,004／78／500／986 & 系所為真實資料，其餘隨機生成 \\
-\texttt{LANDMARK}／\texttt{CLEARANCE_SCHEDULE} & 143／5 & OSM、臺大 WFS；排程依校方公告型態生成 \\
-\texttt{AVAILABLE_SLOT}／\texttt{RENTAL} & 5,000／10,000 & 隨機生成 \\
-\texttt{RATING}／\texttt{REPORT} & 約 16,800／50 & 隨機生成 \\
-\texttt{YBIKE_STATION}／\texttt{YBIKE_HISTORY} & 162／232,956 & TDX 真實資料 \\
-MongoDB \texttt{search_logs} & 約 30,400 & 依租借紀錄生成 \\
+
+使用者與單車
+& \texttt{USER} & 1,004 & 模擬生成 \\
+& \texttt{DEPARTMENT} & 78 & 臺大學士班系所 \\
+& \texttt{BIKE} & 500 & 模擬生成 \\
+& \texttt{BIKE_FEATURE} & 982 & 模擬生成 \\
+\midrule
+
+校園地點與管理
+& \texttt{LANDMARK} & 143 & OpenStreetMap、臺大 WFS \\
+& \texttt{CLEARANCE_SCHEDULE} & 5 & 依校方公告型態生成 \\
+\midrule
+
+借還車與互動
+& \texttt{AVAILABLE_SLOT} & 5,000 & 模擬生成 \\
+& \texttt{RENTAL} & 10,000 & 模擬生成 \\
+& \texttt{RATING} & 約 16,800 & 模擬生成 \\
+& \texttt{REPORT} & 50 & 模擬生成 \\
+\midrule
+
+YouBike 站點資料
+& \texttt{YBIKE_STATION} & 162 & TDX 真實資料 \\
+& \texttt{YBIKE_HISTORY} & 232,956 & TDX 真實資料 \\
+\midrule
+
+登入與照片
+& \texttt{APP_SESSION} & 0 & 使用者登入時產生 \\
+& \texttt{SLOT_PHOTO} & 0 & 使用者上傳照片時產生 \\
+& \texttt{RENTAL_PHOTO} & 0 & 使用者上傳照片時產生 \\
+& \texttt{REPORT_PHOTO} & 0 & 使用者上傳照片時產生 \\
+\midrule
+
+MongoDB
+& \texttt{search_logs} & 約 30,400 & 依租借紀錄模擬生成 \\
 \bottomrule
-\end{tabular}
-\caption{各資料表的資料量與來源}
+\end{tabularx}
+\caption{各資料表與集合初始化後的資料量及來源}
 \label{tab:data}
 \end{table}
+
+% \begin{table}[H]
+% \centering\small
+% \begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.6cm} >{\raggedleft\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{6.0cm}@{}}
+% \toprule
+% 資料表 / Collection & 筆數 & 來源 \\
+% \midrule
+% \texttt{USER}／\texttt{DEPARTMENT}／\texttt{BIKE}／\texttt{BIKE_FEATURE} & 1,004／78／500／982 & 系所為真實資料，其餘隨機生成 \\
+% \texttt{LANDMARK}／\texttt{CLEARANCE_SCHEDULE} & 143／5 & OSM、臺大 WFS；排程依校方公告型態生成 \\
+% \texttt{AVAILABLE_SLOT}／\texttt{RENTAL} & 5,000／10,000 & 隨機生成 \\
+% \texttt{RATING}／\texttt{REPORT} & 約 16,800／50 & 隨機生成 \\
+% \texttt{YBIKE_STATION}／\texttt{YBIKE_HISTORY} & 162／232,956 & TDX 真實資料 \\
+% MongoDB \texttt{search_logs} & 約 30,400 & 依租借紀錄生成 \\
+% \bottomrule
+% \end{tabular}
+% \caption{各資料表的資料量與來源}
+% \label{tab:data}
+% \end{table}
 
 \subsection{重要功能及對應的 SQL 指令}
 \label{subsec:sql}
 
 本節列出一般使用者與業務經營者最常用的功能所執行的 SQL，參數已代入範例值（實際為參數化查詢），過長的指令以 \texttt{...} 節錄，完整版放在 GitHub 的 \texttt{docs/feature_sql.md}。
 
-\textbf{1. 推薦停放地點}。車主選擇想被借走的時段（例如 15:00），系統統計平日該時段前後 30 分鐘的歷史借車，把校園切成 14 公尺格子，每格的次數擴散到 60 公尺內，再依附近 150 公尺內 YouBike 站此時段缺車的比例加成最多 50\%，分 4 級並挑出彼此至少相距 80 公尺的前三名。下列為第一步與擴散步驟，其餘步驟見效能一節。
+\textbf{1. 推薦停放地點}。
+車主選擇欲查詢的時間後，系統篩選平日該時間前後 30 分鐘的歷史借車紀錄。
+例如選擇 15:00 時，查詢範圍為 14:30 至 15:30（不含 15:30）。
+系統以 \texttt{slot\_id} 連接 \texttt{rental} 與
+\texttt{available\_slot}，取得各筆租借對應的停放座標，
+再按邊長 14 公尺的格子統計借車次數。
+
+以下節錄需求擴散的查詢。\texttt{src} 包含各格的座標
+\texttt{cx}、\texttt{cy} 與借車次數 \texttt{n}。
+查詢將各格的借車次數計入 60 公尺內的格子，
+再加總每個格子收到的次數。
+
 \begin{lstlisting}
-WITH src AS (  -- cells with weekday rentals around 15:00
-  SELECT floor((s.init_lng - 121.5325) * m_lng / 14)::int AS cx,
-         floor((s.init_lat - 25.0105) * 111000 / 14)::int AS cy, count(*) AS n
-  FROM rental r JOIN available_slot s USING (slot_id)
-  WHERE EXTRACT(isodow FROM r.start_at AT TIME ZONE 'Asia/Taipei') <= 5
-    AND local_minutes(r.start_at) >= (15 - 0.5) * 60 AND local_minutes(r.start_at) < (15 + 0.5) * 60
-  GROUP BY 1, 2),
-near AS (      -- spread each cell to neighbours within 60 m
-  SELECT src.cx + dx AS cx, src.cy + dy AS cy, sum(src.n) AS n
-  FROM src, generate_series(-5, 5) dx, generate_series(-5, 5) dy
-  WHERE sqrt(dx * dx + dy * dy) * 14 <= 60 GROUP BY 1, 2) ...
+near AS (
+  SELECT src.cx + dx AS cx, src.cy + dy AS cy,
+         sum(src.n) AS n
+  FROM src, generate_series(-5, 5) dx,
+            generate_series(-5, 5) dy
+  WHERE sqrt(dx * dx + dy * dy) * 14 <= 60
+  GROUP BY 1, 2
+)
 \end{lstlisting}
-執行後回傳熱力格與前三名位置；15:00 時有 2,882 個格子達 1 級以上，前三名為小福樓、女九餐廳與捷運公館站(出口2)附近（平日每小時被借 1.7 至 2.0 次）。
+
+系統以歷史資料中有租借紀錄的平日天數為分母，
+估計各格在該時段的每小時借車需求。
+接著，系統根據同時段的 YouBike 歷史快照計算各站的缺車比例，
+並按距離加權。下列運算式中，\texttt{stp.ratio} 是該站
+可借車數為 0 的快照比例，\texttt{d.m} 是站點與格子中心的距離（公尺）。
+
+\begin{lstlisting}
+COALESCE(
+  max(stp.ratio * (1 - d.m / 150))
+    FILTER (WHERE d.m < 150),
+  0
+) AS s
+\end{lstlisting}
+
+每格採用 150 公尺內各站加權後的最大值作為缺車程度 \(s\)。
+若範圍內沒有符合條件的站點，則取 0。
+後端將每小時借車需求乘上 \(1 + 0.5s\) 得到推薦分數，
+最高加成 50\%，再依分數將熱力格分為四級，
+選出彼此至少相距 80 公尺的前三個推薦位置。
+完整查詢與實作位置見 \texttt{docs/feature\_sql.md}。
+
+以 15:00 為例，系統回傳 2,919 個達第 1 級以上的熱力格。
+前三名依序為小福樓附近、綜合教學館附近與總圖書館附近，
+這三處估計平日該時段的每小時借車需求介於 2.1 至 2.3 次。
+
 
 \textbf{2. 即時借車}。借車者按下立即借用，後端呼叫資料庫函式 \texttt{borrow_slot}，在同一個交易中先鎖定借車者與時段，再依序檢查並寫入。
 \begin{lstlisting}
@@ -454,7 +548,7 @@ SELECT * FROM available_slot WHERE slot_id = 7 FOR UPDATE;
 -- ... checks: own bike, slot Open and not expired, bike available, Mon-Fri 07:00-22:00,
 --     open_at reached, no active rental on the slot or for the borrower
 SELECT avg(rating.score) FROM rating JOIN rental USING (rental_id)
-WHERE rental.borrower_id = 'B14B02036' AND rating.rater_role = 'Owner';  -- must be >= 3.5
+WHERE rental.borrower_id = 'B14B02036' AND rating.rater_role = 'Owner';  -- reject if the average is below 3.5
 INSERT INTO rental (borrower_id, slot_id, start_at, status) VALUES ('B14B02036', 7, app_now(), 'Ongoing');
 \end{lstlisting}
 成功時新增一筆 \texttt{Ongoing} 租借；已被借走回 \texttt{SLOT_IN_USE}（409），信用評分低於 3.5 回 \texttt{CREDIT_LOW}（403），借自己的車回 \texttt{OWN_BIKE}。
@@ -462,10 +556,10 @@ INSERT INTO rental (borrower_id, slot_id, start_at, status) VALUES ('B14B02036',
 \textbf{3. 借車後取得上一棒還車位置與照片}。取同一時段中、在這次借車之前最近一筆已還車的紀錄；若沒有（時段的第一位借車者），後端改回傳車主上架時的位置與照片。
 \begin{lstlisting}
 SELECT return_photo, return_lat, return_lng, actual_return_at FROM rental
-WHERE slot_id = 7 AND status = 'Returned' AND rental_id <> 10001 AND actual_return_at <= '2026-12-11 15:00+08'
+WHERE slot_id = 7 AND status = 'Returned' AND rental_id <> 10001 AND actual_return_at <= '2026-12-09 15:00+08'
 ORDER BY actual_return_at DESC, rental_id DESC LIMIT 1;
 \end{lstlisting}
-10,000 筆租借中有 5,793 筆有上一棒，其餘為各時段的第一位借車者。
+10,000 筆租借中有 5,835 筆有上一棒，其餘為各時段的第一位借車者。
 
 \textbf{4. 搜尋附近可借單車}。列出目前開放中、未過期、車輛可用、車主未停權且尚未被借走的時段（排除自己的車），距離在後端計算並由近到遠排序。
 \begin{lstlisting}
@@ -476,7 +570,7 @@ JOIN user_profile o ON o.user_id = b.owner_id
 WHERE s.status = 'Open' AND s.open_at <= app_now() AND app_now() < s.return_deadline
   AND b.status = 'Available' AND o.status = 'Active' AND b.owner_id IS DISTINCT FROM 'B14B02036';
 \end{lstlisting}
-每次搜尋另外寫入 MongoDB（見第 \ref{subsec:analysis} 節）。2026 年 12 月 9 日 15:00 同時開放的時段有 78 筆。
+每次搜尋另外寫入 MongoDB（見第 \ref{subsec:analysis} 節）。2026 年 12 月 9 日 15:00 開放中的時段有 150 筆，其中 60 筆已被借走、90 筆可借。
 
 \textbf{5. 我的單車：每台被借次數與平均評分}。
 \begin{lstlisting}
@@ -485,7 +579,7 @@ FROM available_slot s JOIN rental r USING (slot_id)
 LEFT JOIN rating g ON g.rental_id = r.rental_id AND g.rater_role = 'Borrower'
 WHERE s.bike_id = 99;   -- run for each of the owner's bikes
 \end{lstlisting}
-範例使用者 \texttt{B15701299} 的兩台車分別被借 21 次（平均 3.3）與 12 次（平均 3.5）。
+範例使用者 \texttt{B15701299} 的兩台車分別被借 17 次（平均 3.5）與 38 次（平均 3.8）。
 
 \textbf{6. 建立開放時段}。在同一個交易中鎖住單車、確認地標、處理上一個時段，最後新增時段與照片。
 \begin{lstlisting}
@@ -495,7 +589,7 @@ SELECT slot_id FROM available_slot WHERE bike_id = 99 AND status IN ('Open','Unr
 -- previous slot: closed only if expired and unused, otherwise SLOT_EXISTS (409)
 INSERT INTO available_slot (slot_id, bike_id, landmark_id, open_at, return_deadline, init_lat, init_lng,
                             init_photo, allowed_radius, status)
-VALUES (nextval(...), 99, 1, app_now(), '2026-12-11 17:00+08', 25.0175, 121.5395, '/api/slots/../photo', 50, 'Open');
+VALUES (nextval(...), 99, 1, app_now(), '2026-12-09 17:00+08', 25.0175, 121.5395, '/api/slots/../photo', 50, 'Open');
 INSERT INTO slot_photo (slot_id, contents) VALUES (5002, :photo);
 COMMIT;
 \end{lstlisting}
@@ -517,10 +611,21 @@ WHERE r.rental_id = 10001 AND r.borrower_id = 'B14B02036' FOR UPDATE OF s;
 INSERT INTO rental_photo (rental_id, contents) VALUES (10001, :photo);
 UPDATE rental SET status = 'Returned', actual_return_at = app_now(), return_lat = 25.0175, return_lng = 121.5395,
        return_photo = '/api/rentals/10001/photo' WHERE rental_id = 10001;
-UPDATE available_slot SET status = 'Closed' WHERE slot_id = 7 AND (status = 'Unreturned' OR return_deadline <= app_now());
+UPDATE available_slot
+SET status = 'Closed'
+WHERE slot_id = 7
+  AND (
+    status = 'Unreturned'
+    OR return_deadline <= (
+      SELECT actual_return_at
+      FROM rental
+      WHERE rental_id = 10001
+    )
+  );
+
 COMMIT;
 \end{lstlisting}
-已還車的 9,900 筆租借全部在容許半徑內，還車點與停放點平均相距 171 公尺。
+已還車的 9,900 筆租借全部在容許半徑內，還車點與停放點平均相距 168 公尺。
 
 \textbf{9. 處理檢舉與停權（Admin）}。
 \begin{lstlisting}
@@ -531,12 +636,12 @@ UPDATE app_user SET status = 'Deleted' WHERE user_id = 'B13601373' AND role = 'U
 DELETE FROM app_session WHERE user_id = 'B13601373';                        -- force logout
 COMMIT;
 \end{lstlisting}
-50 筆檢舉中成立 13 筆、駁回 17 筆、待處理 20 筆；被停權者無法登入也不會出現在搜尋結果，但其歷史租借與評價完整保留。
+50 筆檢舉中成立 13 筆、駁回 14 筆、待處理 23 筆；被停權者無法登入也不會出現在搜尋結果，但其歷史租借與評價完整保留。
 
 \subsection{資料分析功能}
 \label{subsec:analysis}
 
-以下分析由資料分析師直接對資料庫執行，前四項使用 PostgreSQL，後兩項涉及 MongoDB。數值取自 2026 年 12 月 10 日的資料；搜尋事件為近 30 天共 29,949 筆（地標 29,546、關鍵字 200、搜尋此區域 203）。
+以下分析由資料分析師直接對資料庫執行，分析師使用 PostgreSQL 計算換車率（A1）、系所貢獻（A2）與使用者不良紀錄（A6），使用 MongoDB 統計搜尋行為（A3），再結合兩邊的資料，分析搜尋後的借車轉換（A4）及搜尋與租借熱點的差異（A5）。數值取自 2026 年 12 月 9 日 15:00 的資料（可依 README 的備份還原重現）；搜尋事件為近 30 天共約 30,144 筆（地標約 29,744、關鍵字 200、搜尋此區域 200）。
 
 \textbf{A1. 換車率}。以 \texttt{LAG} 求相鄰快照可借車數的變化量，再累計近 2 小時的變化量，除以經過時數即為每小時借還次數（YouBike 歷史只有一天，故以相同時刻重播）。
 \begin{lstlisting}
@@ -546,7 +651,7 @@ WITH win AS (
   FROM ybike_history WHERE update_time > :ref - INTERVAL '2 hours' AND update_time <= :ref)
 SELECT sno, SUM(delta) OVER (PARTITION BY sno ORDER BY update_time) / GREATEST(0.5, hours_elapsed) AS turnover_per_hour ...
 \end{lstlisting}
-162 站中換車率最高者為捷運公館站(3號出口)與臺灣科技大學後門（皆約每小時 80 次，含人工調度），可提供業務經營者判斷校園周邊的需求熱區。
+162 站中換車率最高者為捷運公館站(2號出口)（約每小時 115 次）與臺大第一活動中心西南側（約 111 次），含人工調度，可提供業務經營者判斷校園周邊的需求熱區。
 
 \textbf{A2. 系所貢獻榮譽榜}。以車主所屬系所累計其單車被借出的時數與次數。
 \begin{lstlisting}
@@ -557,7 +662,7 @@ JOIN app_user u ON u.user_id = b.owner_id JOIN department d USING (dept_id)
 WHERE r.status = 'Returned' AND u.role = 'User'
 GROUP BY d.dept_id, d.dept_name ORDER BY hours DESC, times DESC LIMIT 100;
 \end{lstlisting}
-前三名為地質科學系（185.2 小時、273 次）、政治學系（161.7 小時、240 次）與生技製藥學士學位學程（154.1 小時、233 次）。
+前三名為地質科學系（233.6 小時、349 次）、醫學工程學系（186.3 小時、272 次）與政治學系（168.8 小時、259 次）。
 
 \textbf{A3. 借車搜尋紀錄與熱門地標（MongoDB）}。統計近 30 天各地標的搜尋次數與不重複使用者，並以地理索引找出「搜尋此區域卻沒有車」的位置。
 \begin{lstlisting}[language={}]
@@ -567,7 +672,7 @@ db.search_logs.aggregate([{ $match: { timestamp: { $gte: since }, type: 'landmar
 db.search_logs.countDocuments({ timestamp: { $gte: since }, type: 'area', results_found: 0,
   search_location: { $geoWithin: { $centerSphere: [[121.5395, 25.0175], 300 / 6378100] } } })
 \end{lstlisting}
-地標搜尋 29,546 筆中，學生活動中心 1,290 次（720 人）、捷運公館站(出口2) 1,219 次、小福樓 1,060 次最多；其中 4,046 筆（含關鍵字）沒有結果，學生活動中心占 161 次（該地標的 12.5\%）。區域搜尋 203 筆中有 30 筆沒有車，集中在工學院綜合大樓與電機二館周邊（各 12 次），顯示這些區域缺車，可鼓勵車主於該處開放。
+地標搜尋約 29,744 筆中，小福樓 1,381 次（758 人）、捷運公館站(出口2) 1,333 次、學生活動中心 1,237 次最多；其中約 4,039 筆（含關鍵字）沒有結果，小福樓占 197 次（該地標的 14.3\%）。區域搜尋 200 筆中有 27 筆沒有車，集中在博理館、工學院綜合大樓與電機二館周邊（各 11 次），顯示這些區域缺車，可鼓勵車主於該處開放。
 
 \textbf{A4. 搜了沒有借（MongoDB 加 PostgreSQL）}。先在 MongoDB 取出有登入且有結果的搜尋，再丟進 PostgreSQL 比對「搜尋後 60 分鐘內同一人是否借車」。
 \begin{lstlisting}
@@ -575,14 +680,14 @@ SELECT v.i FROM unnest(:user_ids::text[], :times::timestamptz[]) WITH ORDINALITY
 WHERE EXISTS (SELECT 1 FROM rental r WHERE r.borrower_id = v.user_id
               AND r.start_at >= v.at AND r.start_at < v.at + make_interval(mins => 60));
 \end{lstlisting}
-25,840 筆有登入且有結果的搜尋中，9,897 筆（約 38\%）在 1 小時內借了車；轉換率最低的是外語教學暨資源中心（29\%，34 次搜尋）、森林環境暨資源學系（31\%，112 次）與獸醫館（31\%，67 次），可能是該處單車條件不符或距離過遠。
+約 26,045 筆有登入且有結果的搜尋中，約 10,138 筆（約 39\%）在 1 小時內借了車；轉換率最低的是綜合體育館（30\%，43 次搜尋）、傅鐘（32\%，50 次）與園產品加工館（32\%，96 次），可能是該處單車條件不符或距離過遠。
 
 \textbf{A5. 熱門點分析}。比較「被搜尋」與「被借用」的熱點。
 \begin{lstlisting}
 SELECT l.landmark_name, count(*) FROM rental r JOIN available_slot s USING (slot_id)
 JOIN landmark l USING (landmark_id) GROUP BY 1 ORDER BY 2 DESC LIMIT 5;
 \end{lstlisting}
-10,000 筆租借中，學生活動中心 458 次、捷運公館站(出口2) 413 次、小福樓 352 次、四號館停車區 348 次、總圖書館 301 次，與搜尋熱門地標高度重疊，可作為推廣與設置共享停放區的依據。
+10,000 筆租借中，小福樓 462 次、捷運公館站(出口2) 448 次、學生活動中心 439 次、四號館車棚 357 次、總圖書館 325 次，與搜尋熱門地標高度重疊，可作為推廣與設置共享停放區的依據。
 
 \textbf{A6. 使用者不良紀錄}。彙整逾期未還、成立的檢舉與借車者平均分低於門檻的使用者。
 \begin{lstlisting}
@@ -594,7 +699,7 @@ SELECT u.user_id, COALESCE(od.n, 0) AS overdue, COALESCE(rp.n, 0) AS upheld_repo
 FROM app_user u LEFT JOIN od ON od.uid = u.user_id LEFT JOIN rp ON rp.uid = u.user_id LEFT JOIN lw ON lw.uid = u.user_id
 WHERE od.n IS NOT NULL OR rp.n IS NOT NULL OR lw.a IS NOT NULL ORDER BY COALESCE(od.n,0) + COALESCE(rp.n,0) DESC, lw.a;
 \end{lstlisting}
-共有 111 位使用者有逾期或成立的檢舉；借車者平均分低於 3.5 者有 48 位（占已有評價借車者 1,000 位的 4.8\%），經營團隊可據此提前提醒或調整門檻。
+共有 103 位使用者有逾期或成立的檢舉；借車者平均分低於 3.5 者有 55 位（占已有評價借車者 999 位的 5.5\%），經營團隊可據此提前提醒或調整門檻。
 
 \subsection{SQL 指令效能優化與索引建立分析}
 \label{subsec:performance}
@@ -621,6 +726,27 @@ WHERE od.n IS NOT NULL OR rp.n IS NOT NULL OR lw.a IS NOT NULL ORDER BY COALESCE
 \caption{主鍵與 Unique 限制以外的主要索引}
 \label{tab:indexes}
 \end{table}
+
+以下節錄查詢效能實驗所用的索引，以及限制同一時段
+最多一筆使用中租借的部分唯一索引。
+
+\begin{lstlisting}
+CREATE INDEX rental_slot ON rental (slot_id);
+
+CREATE INDEX rental_slot_return
+ON rental (slot_id, actual_return_at DESC)
+WHERE status = 'Returned';
+
+CREATE INDEX available_slot_bike
+ON available_slot (bike_id);
+
+CREATE INDEX ybike_history_time
+ON ybike_history (update_time);
+
+CREATE UNIQUE INDEX rental_one_active_per_slot
+ON rental (slot_id)
+WHERE status IN ('Ongoing', 'Overdue');
+\end{lstlisting}
 
 \textbf{測試方法}。實際資料量（1 萬筆租借）太小，索引的差異不明顯，因此我們在獨立的測試資料庫中把資料複製放大到約 44 萬筆開放時段與 89 萬筆租借（\texttt{YBIKE_HISTORY} 維持 23 萬筆），在交易中以 \texttt{DROP INDEX} 暫時移除索引後執行 \texttt{EXPLAIN ANALYZE}，每種情況執行五次取平均後 \texttt{ROLLBACK}。結果如表 \ref{tab:perf}。
 
@@ -662,7 +788,16 @@ Q4 是我們最重的查詢：實際資料量下約 1 秒，放大到 89 萬筆�
 我們寫了測試腳本，在複製的資料庫上以 10 條連線同時對同一個開放時段呼叫 \texttt{borrow_slot}，結果只有 1 位成功，其餘 9 位全部收到 \texttt{SLOT_IN_USE}，耗時 78 毫秒，該時段的使用中租借恰好 1 筆；另以兩條連線讓同一位借車者同時借兩個不同的時段，結果 1 筆成功、1 筆收到 \texttt{ALREADY_BORROWING}。展示時以兩個瀏覽器分頁、兩個帳號同時按下借用，也會得到相同的結果。
 
 \section{分工資訊}
+題目發想、期中計畫書（ER Diagram、資料字典、功能與業務規則）及各項設計決策，皆由四位組員共同討論，期末報告亦由四位組員共同撰寫。實作與簡報、影片則依分工進行：高婧窈負責資料生成與台大官方地標資料蒐集、資料規則與 schema 對齊，並負責簡報與影片的「資料庫實作」段落；黃昱祺負責 PostgreSQL 資料表、API 實作，並負責「資料庫設計」段落；黃亮諭負責模擬資料生成與 NoSQL 搜尋事件資料，並負責「系統介紹」段落；蔡伊甯負責前端介面與前後端串接，並負責「系統展示」段落。
 
 \section{專案心得}
+
+\noindent 高婧窈：這次的專案中，由於我們做的題目與台大學生息息相關，其實很多的討論和實作細節都是建立在作為台大學生所具備的領域知識和商業邏輯上。例如在生成模擬資料其中有關地標建置的部分，即使是串接台大官方的圖資，依然有許多學生日常不會停放單車的雜訊，而需要再寫一些規則進行排除。另外，我們在討論如何使用 YouBike 歷史資料也花了比較多時間，特別是如何與現有 YouBike app 做區別，這都是需要結合日常的觀察和需求，才能讓專案具備真實性。最後非常感謝組員們做了一個很清楚的主要架構，讓整個專案的後續進行更順利。
+
+\noindent 黃昱祺：這次專案讓我體會到，做一個系統需要先想清楚使用者會怎麼操作，再根據這些需求設計資料庫。我們從討論校園裡的借車情境開始，設計資料庫、串接前後端，再到實際測試系統的完整流程。把各個功能接在一起後，我才更清楚地看到，一次還車除了留下紀錄，也會影響下一位同學能不能接著借。這讓我對課堂上學到的資料庫設計有了更具體的理解。我平常在學校也常遇到想借 YouBike 卻沒有車的情況，所以對這個題目特別有感。我們希望讓同學能把暫時用不到的單車開放給有需要的人，讓校園裡多一種借車的選擇。能和組員一起從日常遇到的不便出發，做出一個可以實際操作的系統，是我在這次專案中最有成就感的地方。
+
+\noindent 黃亮諭：在這次專案中，將在校園內長期存在的痛點，透過在課堂上所學的知識，設計出了一個可能的解決方案且能實際操作的系統。從一開始的資料庫設計，到後來串接前後端並生成模擬資料來測試，讓我了解到，在一次簡單的借還車行為中，原來涉及到那麼多張不同的資料表和邏輯。透過這次專案，讓我對資料庫有了更深刻的認知與理解。
+
+\noindent 蔡伊甯：這次上了一個學期的資料庫，從資料庫設計、分析到效率，讓我們在從 0 到 1 發想並實作系統的過程中，多了很多需要考量的地方。例如之前寫系統時，可能只會利用前端防呆（例如 disable 或 hidden），或是等有 error 再請使用者再試一次，不太有思考過 concurrency anomaly。這次實際加入 lock 處理並行控制，交由資料庫來檢查、維護資料的正確性，讓系統更成熟。遇到的困難是多人協作時，需要一起討論資料生成的邏輯（如何貼近真實）、有哪些欄位，以及前後端互相傳遞的內容，如果多了新功能就需要再更新。不過因為在計畫書階段就思考、統一過一輪，所以實作也比較順利。
 
 \end{document}
