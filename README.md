@@ -53,6 +53,15 @@ npm run db:clock -- "2026-12-09 15:00"   # 應用程式時鐘存在資料庫設�
 npm run db:seedsearch                    # 搜尋事件在 MongoDB，須先啟動 MongoDB；不在備份檔內
 ```
 
+MongoDB 的搜尋事件（`search_logs`，30,400 筆）也有備份檔 `data/backup/ntu_bike_search_logs_2026-12-09_1500.jsonl.gz`，可取代上面的 `npm run db:seedsearch`（兩者內容相同；`db:seedsearch` 使用固定亂數種子，結果可重現）。以 Docker 的 MongoDB 容器還原（會先清空 `search_logs`）：
+
+```bash
+gunzip -c data/backup/ntu_bike_search_logs_2026-12-09_1500.jsonl.gz \
+  | docker exec -i ntubike-mongo mongoimport --db ntu_bike --collection search_logs --drop
+```
+
+若 MongoDB 不是以 Docker 執行，改用本機的 `mongoimport --db ntu_bike --collection search_logs --drop`。索引由後端啟動或 `npm run analyze:searches` 連線時自動建立。
+
 大鎖密碼以 `NTUBIKE_LOCK_KEY` 加密，須使用與 `.env.example` 相同的金鑰才能解開。
 
 ## 結構
