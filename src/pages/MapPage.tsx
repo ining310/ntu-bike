@@ -209,7 +209,7 @@ export default function MapPage() {
   ]
 
   return (
-    <div className="relative h-[calc(100dvh-64px-env(safe-area-inset-bottom,0px))] overflow-hidden">
+    <div className="relative h-[calc(100dvh-var(--clock-h)-64px-env(safe-area-inset-bottom,0px))] overflow-hidden">
       <MapView cluster className="absolute inset-0" markers={markers} selectedId={sel} onSelect={pick} me={pos} center={focus ?? CAMPUS_CENTER} zoom={17} onUserMove={setView} />
 
       {/* 上方：搜尋列 */}

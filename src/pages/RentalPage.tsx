@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Check, Copy, Eye, EyeOff, Flag, Timer } from 'lucide-react'
+import { Eye, EyeOff, Flag, Timer } from 'lucide-react'
 import * as api from '../api'
 import { errMsg, useApp } from '../context/App'
 import { useAsync } from '../lib/useAsync'
@@ -38,6 +38,8 @@ export default function RentalPage() {
   const myRating = isBorrower ? data.borrowerRating : data.ownerRating
   const theirRating = isBorrower ? data.ownerRating : data.borrowerRating
   const other = isBorrower ? owner : borrower
+  const otherAvg = isBorrower ? other.stats.avgOwnerScore : other.stats.avgBorrowerScore
+  const otherCredit = creditLabel(otherAvg)
   const last = data.lastReturn
 
   return (
@@ -71,18 +73,28 @@ export default function RentalPage() {
         {isBorrower && active && last && (
           <section>
             <h2 className="mb-2 text-[17px] font-bold">尋車資訊</h2>
-            <Photo src={last.photo} alt="上一棒還車照片" className="aspect-[4/3] w-full rounded-card" />
-            <p className="mt-2 text-[13px] text-muted">
-              {last.byInitial ? '車主初始停放照片' : '上一棒還車照片'} · {formatDateTime(last.at)} · {landmark.landmarkName}
-            </p>
-            <MapView className="mt-3 h-44 w-full overflow-hidden rounded-card" markers={[{ id: 'last', lat: last.lat, lng: last.lng, label: '單車位置', tone: 'landmark' }]} zoom={17} center={{ lat: last.lat, lng: last.lng }} />
+            <Photo
+              src={last.photo}
+              alt="上一棒還車照片"
+              className="aspect-[5/3] w-full rounded-card"
+              caption={last.byInitial ? `車主於 ${formatDateTime(last.at)} 拍攝停放位置` : `上一棒於 ${formatDateTime(last.at)} 停放於此位置`}
+              captionClass="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 px-5 py-2.5 text-center text-base"
+            />
+            <MapView
+              className="mt-3 h-44 w-full overflow-hidden rounded-card"
+              markers={[{ id: 'last', lat: last.lat, lng: last.lng, label: '單車位置', tone: 'landmark' }]}
+              circle={{ lat: slot.initLat, lng: slot.initLng, radius: slot.allowedRadius }}
+              zoom={slot.allowedRadius <= 70 ? 17 : slot.allowedRadius <= 140 ? 16 : slot.allowedRadius <= 280 ? 15 : 14}
+              center={{ lat: last.lat, lng: last.lng }}
+            />
+            <InfoRow title={`停放地標 ${landmark.landmarkName}`} sub={`圓圈為容許還車範圍（${slot.allowedRadius} 公尺）`} />
           </section>
         )}
 
         {!active && r.returnPhoto && r.returnLat != null && r.returnLng != null && (
           <section>
             <h2 className="mb-2 text-[17px] font-bold">還車紀錄</h2>
-            <Photo src={r.returnPhoto} alt="還車照片" className="aspect-[4/3] w-full rounded-card" />
+            <Photo src={r.returnPhoto} alt="還車照片" className="aspect-[5/3] w-full rounded-card" />
             <p className="mt-2 text-[13px] text-muted">
               距停放點 {Math.round(distanceMeters(r.returnLat, r.returnLng, slot.initLat, slot.initLng))} 公尺（容許 {slot.allowedRadius} 公尺）
             </p>
@@ -91,17 +103,31 @@ export default function RentalPage() {
 
         {/* 對象與條件 */}
         <section>
-          <InfoRow
-            icon={<Avatar name={other.userName} dark />}
-            title={`${isBorrower ? '車主' : '借車者'} ${maskName(other.userName)}`}
-            sub={`${other.deptName} · ${isBorrower ? `車主信用 ${creditLabel(other.stats.avgOwnerScore).text}` : `借車者信用 ${creditLabel(other.stats.avgBorrowerScore).text}`}`}
-            right={
-              <Link to={`/users/${other.userId}/reviews`} className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
-                評價
-              </Link>
-            }
-          />
-          <InfoRow title={`停放地標 ${landmark.landmarkName}`} sub={`容許還車範圍 ${slot.allowedRadius} 公尺`} />
+          <div>
+            <InfoRow
+              icon={<Avatar name={other.userName} dark />}
+              title={`${isBorrower ? '車主' : '借車者'} ${maskName(other.userName)}`}
+              sub={
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <span>
+                    {other.deptName} · {isBorrower ? '車主信用' : '借車者信用'}
+                    {otherAvg != null ? ` ${otherAvg.toFixed(1)}` : ''}
+                  </span>
+                  <Pill tone={otherCredit.tone === 'good' ? 'good' : otherCredit.tone === 'bad' ? 'warn' : 'neutral'}>{otherCredit.text}</Pill>
+                </span>
+              }
+              right={
+                <Link to={`/users/${other.userId}/reviews`} className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+                  評價
+                </Link>
+              }
+            />
+            {!(isBorrower && active && last) && <InfoRow title={`停放地標 ${landmark.landmarkName}`} sub={`容許還車範圍 ${slot.allowedRadius} 公尺`} />}
+          </div>
+          <Link to={`/reports/new?targetId=${other.userId}&rentalId=${id}`} className="mt-1 flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-muted underline underline-offset-4">
+            <Flag size={16} />
+            檢舉此筆租借的{isBorrower ? '車主' : '借車者'}
+          </Link>
         </section>
 
         {/* 評價 */}
@@ -135,10 +161,6 @@ export default function RentalPage() {
           </section>
         )}
 
-        <Link to={`/reports/new?targetId=${other.userId}&rentalId=${id}`} className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-muted underline underline-offset-4">
-          <Flag size={16} />
-          檢舉此筆租借的{isBorrower ? '車主' : '借車者'}
-        </Link>
       </div>
 
       {isBorrower && active && (
@@ -157,7 +179,6 @@ export default function RentalPage() {
 function LockCard({ rentalId }: { rentalId: number }) {
   const [pw, setPw] = useState<string | null>(null)
   const [show, setShow] = useState(false)
-  const [copied, setCopied] = useState(false)
   const { toast } = useApp()
 
   async function reveal() {
@@ -169,29 +190,14 @@ function LockCard({ rentalId }: { rentalId: number }) {
       toast(errMsg(e), 'bad')
     }
   }
-  async function copy() {
-    if (!pw) return
-    try {
-      await navigator.clipboard.writeText(pw)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    } catch {
-      toast('無法複製，請手動輸入', 'bad')
-    }
-  }
   return (
     <section className="rounded-card border border-line p-4">
       <p className="text-sm font-semibold">大鎖密碼</p>
       <div className="mt-2 flex items-center justify-between">
         <span className="h-10 font-mono text-[32px] font-bold leading-10 tracking-[0.3em]">{show && pw ? pw : '••••'}</span>
-        <div className="flex gap-2">
-          <button onClick={reveal} aria-label={show ? '隱藏密碼' : '顯示密碼'} className="grid size-11 place-items-center rounded-full bg-soft hover:bg-[#ebebed]">
-            {show ? <EyeOff size={20} /> : <Eye size={20} />}
-          </button>
-          <button onClick={copy} disabled={!show} aria-label="複製密碼" className="grid size-11 place-items-center rounded-full bg-soft hover:bg-[#ebebed] disabled:opacity-40">
-            {copied ? <Check size={20} /> : <Copy size={20} />}
-          </button>
-        </div>
+        <button onClick={reveal} aria-label={show ? '隱藏密碼' : '顯示密碼'} className="grid size-11 place-items-center rounded-full bg-soft hover:bg-[#ebebed]">
+          {show ? <EyeOff size={20} /> : <Eye size={20} />}
+        </button>
       </div>
       <p className="mt-1 text-xs text-muted">請勿外流密碼，外流將可能遭檢舉。</p>
     </section>

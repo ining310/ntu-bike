@@ -100,7 +100,12 @@ export default function AccountPage() {
           <Row icon={<Flag size={20} />} label="檢舉" sub="檢舉紀錄與處理進度" onClick={() => nav('/reports')} />
         </div>
 
-        <div className="rounded-card border border-dashed border-line px-4">
+        <button onClick={signOut} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-line font-semibold hover:bg-soft">
+          <LogOut size={18} />
+          登出
+        </button>
+
+        <div className="mt-[50dvh] rounded-card border border-dashed border-line px-4">
           <Row icon={<Zap size={20} />} label="展示模式" sub="可模擬目前位置與還車定位" right={<Toggle checked={dev} onChange={toggleDev} label="展示模式" />} />
           {dev && (
             <Row
@@ -111,11 +116,6 @@ export default function AccountPage() {
             />
           )}
         </div>
-
-        <button onClick={signOut} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-line font-semibold hover:bg-soft">
-          <LogOut size={18} />
-          登出
-        </button>
       </div>
       <SimLocationSheet open={simOpen} onClose={() => setSimOpen(false)} onChange={() => setSimPos(getSimPosition())} />
     </div>

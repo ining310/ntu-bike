@@ -82,7 +82,7 @@ export function ParkingPicker({ initial, bikeLabel, landmarkName, startMin, endM
   }
 
   return (
-    <div className="fade-in fixed inset-0 z-[1400] mx-auto flex max-w-[480px] flex-col bg-white" role="dialog" aria-label="調整停放位置">
+    <div className="fade-in fixed inset-x-0 bottom-0 top-[var(--clock-h)] z-[1400] mx-auto flex max-w-[480px] flex-col bg-white" role="dialog" aria-label="調整停放位置">
       <header className="flex h-[60px] shrink-0 items-center gap-2 border-b border-line px-2.5 pt-[env(safe-area-inset-top)] box-content">
         <button aria-label="返回" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-soft">
           <ChevronLeft size={20} />
