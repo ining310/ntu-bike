@@ -52,7 +52,7 @@ export default function BikeManagePage() {
           <h2 className="mb-2 text-[17px] font-bold">目前開放時段</h2>
           {activeSlot && activeLandmark ? (
             <div className="overflow-hidden rounded-card border border-line">
-              <Photo src={activeSlot.initPhoto} alt="停放實景照" className="aspect-[16/9] w-full" />
+              <Photo src={activeSlot.initPhoto} alt="停放實景照" className="aspect-[20/9] w-full" />
               <div className="p-4">
                 <div className="flex items-center justify-between">
                   <b className="text-base">{activeLandmark.landmarkName}</b>

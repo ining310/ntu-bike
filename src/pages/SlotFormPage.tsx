@@ -14,6 +14,9 @@ import { PickerSheet } from '../components/PickerSheet'
 import { Button, ErrorState, PageHeader, PageSkeleton, PhotoPicker, Pill, Segmented } from '../components/ui'
 import { formatDateTime } from '../lib/format'
 
+/** 地圖標記：只放圖示 */
+const PIN_LABEL = '<span style="display:inline-flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="停放位置"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>'
+
 const OPEN_MIN = 7 * 60
 const CLOSE_MIN = 22 * 60
 const LAST_START = CLOSE_MIN - 30 // 最晚可指定的開始時間
@@ -130,7 +133,7 @@ export default function SlotFormPage() {
     if (landmark && !moved) setSpot({ lat: landmark.centerLat, lng: landmark.centerLng })
   }, [landmark, moved])
 
-  const markers = useMemo(() => (spot ? [{ id: 'spot', lat: spot.lat, lng: spot.lng, label: '停放位置', tone: 'landmark' as const }] : []), [spot])
+  const markers = useMemo(() => (spot ? [{ id: 'spot', lat: spot.lat, lng: spot.lng, label: PIN_LABEL, tone: 'spot' as const }] : []), [spot])
 
   if (landmarks.error) return <ErrorState message={landmarks.error.message} onRetry={landmarks.reload} />
   if (edit.error) return <ErrorState message={edit.error.message} onRetry={edit.reload} />
@@ -220,47 +223,6 @@ export default function SlotFormPage() {
           </div>
         )}
 
-        {/* 停放位置 */}
-        <p className="mb-2 mt-4 text-sm font-semibold">停放位置</p>
-        <div className="relative h-[150px] overflow-hidden rounded-[18px]">
-          <MapView className="size-full" interactive={false} markers={markers} circle={spot ? { ...spot, radius } : null} center={spot ?? undefined} zoom={18} />
-          <button onClick={() => setPicking(true)} className="absolute right-2.5 top-2.5 z-[500] flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[13px] font-semibold text-white shadow-float">
-            <Layers size={15} strokeWidth={2} />
-            調整位置
-          </button>
-          {chosen && (
-            <span className="absolute bottom-2.5 left-2.5 z-[500] flex h-[30px] items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-semibold shadow-float">
-              <Check size={14} strokeWidth={2.4} />
-              {fmt(chosen.hour * 60)} 前後平日每小時被借 {chosen.perHour} 次
-            </span>
-          )}
-        </div>
-        <button type="button" onClick={() => setPickingLandmark(true)} aria-haspopup="dialog" aria-label="停放地標" className="mt-2.5 flex h-[46px] w-full items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-left text-[15px] font-semibold">
-          <MapPin size={20} />
-          <span className="flex-1 truncate">{landmark?.landmarkName ?? '—'}</span>
-          <span className="text-xs font-medium text-muted">停放地標</span>
-          <ChevronDown size={18} />
-        </button>
-        <PickerSheet
-          open={pickingLandmark}
-          title="選擇停放地標"
-          searchPlaceholder="搜尋地標"
-          options={landmarks.data.map((l) => ({ value: l.landmarkId, label: l.landmarkName }))}
-          value={landmarkId}
-          onClose={() => setPickingLandmark(false)}
-          onPick={(id) => {
-            setLandmarkId(id)
-            setMoved(false)
-            setChosen(null)
-            setPickingLandmark(false)
-          }}
-        />
-        {/* 淨空提醒：固定一格，內容隨地標變化 */}
-        <div className={`flex min-h-8 items-center gap-2 px-1 pt-1 text-[12.5px] ${alert ? 'font-medium text-warn' : 'text-muted'}`}>
-          {alert ? <TriangleAlert size={16} className="shrink-0" /> : <Check size={16} className="shrink-0" />}
-          <span>{alert ? `${alert.schedule.scheduledDate.slice(5).replace('-', '/')} ${alert.schedule.startTime}–${alert.schedule.endTime} 有淨空排程，請避開或提前收車。` : '此地標近期無淨空排程'}</span>
-        </div>
-
         {/* 開始時間 */}
         <div className="mt-2.5 rounded-2xl bg-soft px-3.5 py-2.5">
           <div className="flex items-center justify-between gap-3">
@@ -332,6 +294,50 @@ export default function SlotFormPage() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* 停放位置 */}
+        <p className="mb-2 mt-4 flex items-baseline gap-2 text-sm font-semibold">
+          停放位置
+          <small className="text-xs font-normal text-muted">調整位置查看需求</small>
+        </p>
+        <div className="relative h-[150px] overflow-hidden rounded-[18px]">
+          <MapView className="size-full" interactive={false} markers={markers} circle={spot ? { ...spot, radius } : null} center={spot ?? undefined} zoom={18} />
+          <button onClick={() => setPicking(true)} className="absolute right-2.5 top-2.5 z-[500] flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[13px] font-semibold text-white shadow-float">
+            <Layers size={15} strokeWidth={2} />
+            調整位置
+          </button>
+          {chosen && (
+            <span className="absolute bottom-2.5 left-2.5 z-[500] flex h-[30px] items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-semibold shadow-float">
+              <Check size={14} strokeWidth={2.4} />
+              {fmt(chosen.hour * 60)} 前後平日每小時被借 {chosen.perHour} 次
+            </span>
+          )}
+        </div>
+        <button type="button" onClick={() => setPickingLandmark(true)} aria-haspopup="dialog" aria-label="停放地標" className="mt-2.5 flex h-[46px] w-full items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-left text-[15px] font-semibold">
+          <MapPin size={20} />
+          <span className="flex-1 truncate">{landmark?.landmarkName ?? '—'}</span>
+          <span className="text-xs font-medium text-muted">停放地標</span>
+          <ChevronDown size={18} />
+        </button>
+        <PickerSheet
+          open={pickingLandmark}
+          title="選擇停放地標"
+          searchPlaceholder="搜尋地標"
+          options={landmarks.data.map((l) => ({ value: l.landmarkId, label: l.landmarkName }))}
+          value={landmarkId}
+          onClose={() => setPickingLandmark(false)}
+          onPick={(id) => {
+            setLandmarkId(id)
+            setMoved(false)
+            setChosen(null)
+            setPickingLandmark(false)
+          }}
+        />
+        {/* 淨空提醒：固定一格，內容隨地標變化 */}
+        <div className={`flex min-h-8 items-center gap-2 px-1 pt-1 text-[12.5px] ${alert ? 'font-medium text-warn' : 'text-muted'}`}>
+          {alert ? <TriangleAlert size={16} className="shrink-0" /> : <Check size={16} className="shrink-0" />}
+          <span>{alert ? `${alert.schedule.scheduledDate.slice(5).replace('-', '/')} ${alert.schedule.startTime}–${alert.schedule.endTime} 有淨空排程，請避開或提前收車。` : '此地標近期無淨空排程'}</span>
         </div>
 
         {/* 容許還車範圍 */}

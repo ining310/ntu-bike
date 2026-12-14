@@ -121,7 +121,7 @@ export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; ti
 export function PageHeader({ title, back = true, right, sub }: { title?: string; back?: boolean | string; right?: ReactNode; sub?: string }) {
   const nav = useNavigate()
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur safe-t">
+    <header className="sticky top-[var(--clock-h)] z-30 border-b border-line bg-white/95 backdrop-blur">
       <div className="flex h-14 items-center gap-1 px-2">
         {back ? (
           <button
@@ -333,11 +333,13 @@ export function PhotoPicker({ value, onChange, label = '拍攝或選擇照片', 
   )
 }
 
-export function Photo({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
+/** caption：疊在照片左上角的說明（例如拍攝者與時間），讓示意照片也能表達它代表的資訊。 */
+export function Photo({ src, alt, className = '', caption, captionClass = 'left-3 top-3 px-3 py-1 text-xs' }: { src: string; alt: string; className?: string; caption?: string; captionClass?: string }) {
   const [ok, setOk] = useState(false)
   return (
     <div className={`relative overflow-hidden bg-[#e4e4e6] ${className}`}>
       <img src={src} alt={alt} onLoad={() => setOk(true)} className={`size-full object-cover transition-opacity duration-150 ${ok ? 'opacity-100' : 'opacity-0'}`} />
+      {caption && <span className={`absolute w-max max-w-[calc(100%-24px)] rounded-full bg-black/60 font-semibold text-white ${captionClass}`}>{caption}</span>}
     </div>
   )
 }

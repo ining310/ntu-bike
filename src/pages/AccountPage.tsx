@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Flag, Star, LogOut, MessageSquare, Trophy, Zap } from 'lucide-react'
+import { ChevronRight, Flag, Star, LogOut, MapPin, MessageSquare, Trophy, Zap } from 'lucide-react'
 import { useApp } from '../context/App'
 import { creditLabel } from '../lib/credit'
 import { scoreText } from '../lib/format'
 import { Avatar, Pill, Toggle } from '../components/ui'
 import { CREDIT_THRESHOLD } from '../lib/config'
+import { SimLocationSheet } from '../components/SimLocationSheet'
+import { getSimPosition } from '../lib/simPosition'
 
 function Row({ icon, label, sub, onClick, right }: { icon: React.ReactNode; label: string; sub?: string; onClick?: () => void; right?: React.ReactNode }) {
   const body = (
@@ -29,6 +32,8 @@ function Row({ icon, label, sub, onClick, right }: { icon: React.ReactNode; labe
 export default function AccountPage() {
   const nav = useNavigate()
   const { user, signOut, dev, toggleDev } = useApp()
+  const [simOpen, setSimOpen] = useState(false)
+  const [simPos, setSimPos] = useState(getSimPosition())
   if (!user) return null
   const s = user.stats
   const bc = creditLabel(s.avgBorrowerScore)
@@ -95,15 +100,24 @@ export default function AccountPage() {
           <Row icon={<Flag size={20} />} label="檢舉" sub="檢舉紀錄與處理進度" onClick={() => nav('/reports')} />
         </div>
 
-        <div className="rounded-card border border-dashed border-line px-4">
-          <Row icon={<Zap size={20} />} label="展示模式" sub="可模擬還車定位" right={<Toggle checked={dev} onChange={toggleDev} label="展示模式" />} />
-        </div>
-
         <button onClick={signOut} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-line font-semibold hover:bg-soft">
           <LogOut size={18} />
           登出
         </button>
+
+        <div className="mt-[50dvh] rounded-card border border-dashed border-line px-4">
+          <Row icon={<Zap size={20} />} label="展示模式" sub="可模擬目前位置與還車定位" right={<Toggle checked={dev} onChange={toggleDev} label="展示模式" />} />
+          {dev && (
+            <Row
+              icon={<MapPin size={20} />}
+              label="模擬目前位置"
+              sub={simPos ? `${simPos.lat.toFixed(4)}，${simPos.lng.toFixed(4)}` : '依裝置定位'}
+              onClick={() => setSimOpen(true)}
+            />
+          )}
+        </div>
       </div>
+      <SimLocationSheet open={simOpen} onClose={() => setSimOpen(false)} onChange={() => setSimPos(getSimPosition())} />
     </div>
   )
 }

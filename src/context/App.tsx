@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { UserProfile } from '../types'
 import * as api from '../api'
+import { SystemClock } from '../components/SystemClock'
 import { isDevMode, setDevMode } from '../lib/dev'
 
 interface Toast {
@@ -62,7 +63,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-[2000] flex flex-col items-center gap-2 px-4 pt-[max(12px,env(safe-area-inset-top))]">
+      <SystemClock />
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[2000] flex flex-col items-center gap-2 px-4 pt-[calc(var(--clock-h)+8px)]">
         {toasts.map((t) => (
           <div
             key={t.id}
